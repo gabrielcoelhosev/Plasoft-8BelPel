@@ -249,6 +249,54 @@ export function buildBar(scene: THREE.Scene): BarView {
     root.add(board);
   }
 
+  // Quadro com a foto do Zela: funcionário do mês
+  {
+    const W = 0.75;
+    const H = 1.33;
+    const wallX = ROOM_X - 0.03;
+    const z = 1.3;
+    const y = FLOOR_Y + 1.85;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, H + 0.12, W + 0.12), new THREE.MeshStandardMaterial({ color: "#c9a54a", metalness: 0.7, roughness: 0.35 }));
+    frame.position.set(wallX, y, z);
+    root.add(frame);
+    const photoMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.6 });
+    new THREE.TextureLoader().load("/fotos/zela.jpeg", (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      photoMat.map = t;
+      photoMat.needsUpdate = true;
+    });
+    const photo = new THREE.Mesh(new THREE.PlaneGeometry(W, H), photoMat);
+    photo.position.set(wallX - 0.03, y, z);
+    photo.rotation.y = -Math.PI / 2;
+    root.add(photo);
+    // Plaquinha embaixo
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.2),
+      new THREE.MeshStandardMaterial({
+        map: canvasTex(512, 112, (g) => {
+          g.fillStyle = "#2b2b2b";
+          g.fillRect(0, 0, 512, 112);
+          g.fillStyle = "#e5c15a";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.font = "bold 42px 'Trebuchet MS', sans-serif";
+          g.fillText("FUNCIONÁRIO DO MÊS", 256, 40);
+          g.font = "italic 30px 'Trebuchet MS', sans-serif";
+          g.fillText("Zelazowki • O mais safado!", 256, 84);
+        }),
+        metalness: 0.4,
+        roughness: 0.4,
+      }),
+    );
+    plate.position.set(wallX - 0.03, y - H / 2 - 0.2, z);
+    plate.rotation.y = -Math.PI / 2;
+    root.add(plate);
+    // Luzinha de destaque em cima do quadro
+    const spot = new THREE.PointLight("#fff1d0", 2.5, 2.5, 1.5);
+    spot.position.set(wallX - 0.5, y + 0.9, z);
+    root.add(spot);
+  }
+
   // Porta-tacos na parede da direita
   {
     const rack = new THREE.Group();

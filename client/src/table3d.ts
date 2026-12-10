@@ -296,7 +296,7 @@ export function buildTable(): THREE.Group {
     root.add(m);
   }
 
-  // Caçapas: copo preto aberto em cima, com fundo, e um aro de couro
+  // Caçapas: só o buraco (copo preto aberto em cima, com fundo)
   for (const p of POCKETS) {
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr * 0.85, 0.09, 24, 1, true), new THREE.MeshStandardMaterial({ color: "#0a0a0a", side: THREE.DoubleSide, roughness: 1 }));
     cup.position.set(p.x, RAIL_TOP - 0.045, p.z);
@@ -305,10 +305,6 @@ export function buildTable(): THREE.Group {
     bottom.rotation.x = -Math.PI / 2;
     bottom.position.set(p.x, RAIL_TOP - 0.089, p.z);
     root.add(bottom);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(pr + 0.004, 0.008, 8, 28), new THREE.MeshStandardMaterial({ color: "#1d120b", roughness: 0.5 }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.set(p.x, RAIL_TOP + 0.002, p.z);
-    root.add(rim);
   }
 
   // Diamantes nas laterais
