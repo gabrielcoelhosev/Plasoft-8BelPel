@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plasoft Superkart</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏎️</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <!-- Menu inicial -->
+    <section id="menu" class="screen">
+      <div class="panel with-showcase">
+        <div class="panel-main">
+        <h1 class="logo">PLASOFT <span>SUPERKART</span></h1>
+        <p class="sub">Escolha seu piloto</p>
+        <div id="characters" class="characters"></div>
+        <label class="field">
+          <span>Seu nome</span>
+          <input id="name" maxlength="18" placeholder="Ex.: Cleiton" autocomplete="off" />
+        </label>
+        <button id="join" class="btn primary">Entrar na sala</button>
+        <p id="menu-error" class="error"></p>
+        <p class="hint">Todo mundo na mesma rede abre o mesmo endereço e cai na mesma sala.</p>
+        <button class="btn small open-settings">⚙️ Configurações</button>
+        </div>
+        <div class="showcase" id="menu-showcase">
+          <div class="showcase-info"><span class="showcase-name"></span><small class="showcase-number"></small></div>
+          <p class="showcase-hint">arraste para girar</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lobby -->
+    <section id="lobby" class="screen hidden">
+      <div class="panel with-showcase">
+        <div class="panel-main">
+        <h2>Sala de espera</h2>
+        <ul id="lobby-players" class="players"></ul>
+        <p class="sub">Trocar de piloto</p>
+        <div id="lobby-characters" class="characters compact"></div>
+        <div id="host-controls" class="host-controls">
+          <label class="field inline">
+            <span>Karts na corrida (com bots)</span>
+            <select id="racers"></select>
+          </label>
+          <label class="field inline">
+            <span>Pista</span>
+            <select id="track"></select>
+          </label>
+          <label class="field inline">
+            <span>Voltas</span>
+            <select id="laps"></select>
+          </label>
+          <label class="field inline">
+            <span>Bots</span>
+            <select id="difficulty"></select>
+          </label>
+          <button id="start" class="btn primary">Iniciar corrida</button>
+        </div>
+        <p id="lobby-wait" class="hint">Aguardando o anfitrião iniciar a corrida…</p>
+        <p id="lobby-laps" class="lobby-laps"></p>
+        <p class="hint">Endereço para os amigos: <b id="lan-url"></b></p>
+        <div class="row">
+          <button class="btn small open-settings">⚙️ Configurações</button>
+          <button class="btn small leave-room">Sair da sala</button>
+        </div>
+        </div>
+        <div class="showcase" id="lobby-showcase">
+          <div class="showcase-info"><span class="showcase-name"></span><small class="showcase-number"></small></div>
+          <p class="showcase-hint">arraste para girar</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD -->
+    <section id="hud" class="hidden">
+      <!-- Cortina de fumaça do narguilé (só aparece em quem foi atingido) -->
+      <div id="smoke" class="smoke">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="hud-topleft">
+        <div class="place"><span id="hud-place">1º</span><small id="hud-of">/6</small></div>
+        <div id="hud-item" class="item-slot"></div>
+        <div class="speed"><span id="hud-speed">0</span> <small>km/h</small></div>
+      </div>
+      <div class="hud-top">
+        <div id="hud-lap" class="lap">Volta 1/3</div>
+        <div class="times"><span>Tempo</span> <b id="hud-time">0:00.00</b></div>
+      </div>
+      <canvas id="minimap" width="220" height="220"></canvas>
+      <ul id="hud-log" class="log" aria-live="polite"></ul>
+      <div id="hud-lookback" class="lookback hidden">👀 OLHANDO PRA TRÁS</div>
+      <div id="hud-warning" class="warning hidden">📋 TEM UMA TASK VINDO PRA VOCÊ!</div>
+      <div id="hud-countdown" class="countdown"></div>
+      <div id="hud-banner" class="banner"></div>
+      <div class="hud-player">
+        <div id="hud-avatar" class="avatar"></div>
+        <div class="you">VOCÊ</div>
+        <div id="hud-name" class="name-tag"></div>
+      </div>
+      <div class="controls">
+        <div><kbd>W</kbd>/<kbd>↑</kbd> acelerar · <kbd>S</kbd>/<kbd>↓</kbd> frear/ré · <kbd>A</kbd><kbd>D</kbd> virar</div>
+        <div id="controls-actions"></div>
+      </div>
+      <div id="spectating" class="spectating hidden">Corrida em andamento: você entra na próxima. Assistindo…</div>
+    </section>
+
+    <!-- Resultados -->
+    <section id="results" class="screen hidden">
+      <div class="panel">
+        <h2>Resultado</h2>
+        <table id="results-table"></table>
+        <p id="results-timer" class="hint"></p>
+        <button id="back-lobby" class="btn">Voltar ao lobby</button>
+      </div>
+    </section>
+
+    <!-- Pausa (Esc) -->
+    <section id="pause" class="screen hidden">
+      <div class="panel narrow">
+        <h2>Pausa</h2>
+        <p class="hint">A corrida continua rolando para os outros!</p>
+        <div class="stack">
+          <button id="pause-resume" class="btn primary">Continuar</button>
+          <button class="btn open-settings">⚙️ Configurações</button>
+          <button id="pause-lobby" class="btn">Encerrar corrida e voltar ao lobby</button>
+          <button class="btn leave-room">Sair da sala</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Configurações: controles e som -->
+    <section id="settings" class="screen hidden">
+      <div class="panel narrow">
+        <h2>Configurações</h2>
+        <h3 class="settings-section">🎮 Controles</h3>
+        <table class="binds">
+          <tr><td>Acelerar</td><td><span class="fixed">W / ↑</span></td></tr>
+          <tr><td>Frear / ré</td><td><span class="fixed">S / ↓</span></td></tr>
+          <tr><td>Virar</td><td><span class="fixed">A D / ← →</span></td></tr>
+          <tbody id="binds-actions"></tbody>
+        </table>
+        <p id="binds-msg" class="hint">Clique numa tecla para trocar. Movimento é fixo.</p>
+        <h3 class="settings-section">🔊 Som</h3>
+        <div class="volumes">
+          <label><span>Geral</span><input id="vol-master" type="range" min="0" max="100" /><b id="vol-master-v"></b></label>
+          <label><span>Música</span><input id="vol-music" type="range" min="0" max="100" /><b id="vol-music-v"></b></label>
+          <label><span>Efeitos</span><input id="vol-sfx" type="range" min="0" max="100" /><b id="vol-sfx-v"></b></label>
+        </div>
+        <div class="row">
+          <button id="binds-reset" class="btn small">Restaurar padrão</button>
+          <button id="settings-close" class="btn primary">Fechar</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

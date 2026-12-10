@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Galeria de pilotos</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #8fc6ff; font-family: "Trebuchet MS", system-ui, sans-serif; }
+      #portraits { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px; padding: 10px; background: rgba(255,255,255,.8); }
+      #portraits figure { margin: 0; text-align: center; font-weight: bold; font-size: 13px; }
+      #portraits img { width: 150px; height: 150px; display: block; background: #eaf2ff; border-radius: 50%; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <div id="portraits"></div>
+    <script type="module" src="/src/preview.ts"></script>
+  </body>
+</html>

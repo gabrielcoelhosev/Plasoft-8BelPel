@@ -1,0 +1,25 @@
+{
+  "name": "plasoft-sinuca",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sinuca (bola 8) 3D no navegador para jogar em rede local com a galera da Plasoft.",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run build && npm run start -w server",
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p client",
+    "sim": "npm run sim -w server"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^6.0.0"
+  }
+}

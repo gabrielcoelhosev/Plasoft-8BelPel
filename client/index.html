@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plasoft Sinuca</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎱</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <!-- Menu inicial -->
+    <section id="menu" class="screen">
+      <div class="panel with-showcase">
+        <div class="panel-main">
+          <h1 class="logo">PLASOFT <span>SINUCA</span></h1>
+          <p class="sub">Escolha seu jogador</p>
+          <div id="characters" class="characters"></div>
+          <label class="field">
+            <span>Seu nome</span>
+            <input id="name" maxlength="18" placeholder="Ex.: Cleiton" autocomplete="off" />
+          </label>
+          <button id="join" class="btn primary">Entrar no boteco</button>
+          <p id="menu-error" class="error"></p>
+          <p class="hint">Todo mundo na mesma rede abre o mesmo endereço e cai na mesma mesa. Bola 8: quem ganha fica, quem perde vai pro fim da fila.</p>
+          <button class="btn small open-settings">⚙️ Configurações</button>
+        </div>
+        <div class="showcase" id="menu-showcase">
+          <div class="showcase-info"><span class="showcase-name"></span><small class="showcase-number"></small></div>
+          <p class="showcase-hint">arraste para girar</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lobby -->
+    <section id="lobby" class="screen hidden">
+      <div class="panel with-showcase">
+        <div class="panel-main">
+          <h2 id="lobby-title">Fila da mesa</h2>
+          <div id="team-picker" class="team-picker hidden">
+            <button class="btn team-btn" data-team="0">🔵 Time A</button>
+            <button class="btn team-btn" data-team="1">🔴 Time B</button>
+          </div>
+          <ul id="lobby-players" class="players"></ul>
+          <p id="lobby-next" class="lobby-next"></p>
+          <p class="sub">Trocar de jogador</p>
+          <div id="lobby-characters" class="characters compact"></div>
+          <div id="host-controls" class="host-controls">
+            <label class="field inline">
+              <span>Modo</span>
+              <select id="mode"></select>
+            </label>
+            <label class="field inline">
+              <span>Bot (quando faltar gente)</span>
+              <select id="difficulty"></select>
+            </label>
+            <label class="field inline">
+              <span>Linha de mira</span>
+              <select id="aim-guide"></select>
+            </label>
+            <button id="start" class="btn primary">Começar partida</button>
+          </div>
+          <p id="lobby-wait" class="hint">Aguardando o anfitrião começar a partida…</p>
+          <p id="lobby-settings" class="lobby-laps"></p>
+          <p class="hint">Endereço para os amigos: <b id="lan-url"></b></p>
+          <div class="row">
+            <button class="btn small open-settings">⚙️ Configurações</button>
+            <button class="btn small leave-room">Sair da sala</button>
+          </div>
+        </div>
+        <div class="showcase" id="lobby-showcase">
+          <div class="showcase-info"><span class="showcase-name"></span><small class="showcase-number"></small></div>
+          <p class="showcase-hint">arraste para girar</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD -->
+    <section id="hud" class="hidden">
+      <div class="scoreboard">
+        <div id="seat-0" class="seat">
+          <div class="seat-face"></div>
+          <div class="seat-info">
+            <b class="seat-name"></b>
+            <small class="seat-group"></small>
+            <div class="seat-balls"></div>
+          </div>
+        </div>
+        <div class="vs">
+          <div id="hud-clock" class="clock"></div>
+          <small>×</small>
+        </div>
+        <div id="seat-1" class="seat right">
+          <div class="seat-face"></div>
+          <div class="seat-info">
+            <b class="seat-name"></b>
+            <small class="seat-group"></small>
+            <div class="seat-balls"></div>
+          </div>
+        </div>
+      </div>
+      <div id="hud-status" class="status"></div>
+      <ul id="hud-log" class="log" aria-live="polite"></ul>
+      <div id="hud-banner" class="banner"></div>
+
+      <div id="shoot-ui" class="shoot-ui hidden">
+        <div class="power" id="power" title="Segure para carregar a força e solte para tacar">
+          <div id="power-fill" class="power-fill"></div>
+          <span>FORÇA</span>
+        </div>
+        <div class="spin" id="spin" title="Clique na branca para escolher o efeito">
+          <div id="spin-dot" class="spin-dot"></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div id="controls-main"></div>
+        <div id="controls-actions"></div>
+      </div>
+      <div id="spectating" class="spectating hidden"></div>
+    </section>
+
+    <!-- Resultados -->
+    <section id="results" class="screen hidden">
+      <div class="panel narrow results">
+        <div id="results-face" class="results-face"></div>
+        <h2 id="results-title"></h2>
+        <p id="results-reason" class="results-reason"></p>
+        <p id="results-streak" class="results-streak"></p>
+        <p id="results-next" class="hint"></p>
+        <p id="results-timer" class="hint"></p>
+        <button id="back-lobby" class="btn">Voltar à fila agora</button>
+      </div>
+    </section>
+
+    <!-- Pausa (Esc) -->
+    <section id="pause" class="screen hidden">
+      <div class="panel narrow">
+        <h2>Pausa</h2>
+        <p class="hint">A partida continua rolando para os outros!</p>
+        <div class="stack">
+          <button id="pause-resume" class="btn primary">Continuar</button>
+          <button class="btn open-settings">⚙️ Configurações</button>
+          <button id="pause-concede" class="btn">Desistir da partida</button>
+          <button id="pause-lobby" class="btn">Encerrar partida e voltar à fila</button>
+          <button class="btn leave-room">Sair da sala</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Configurações: controles e som -->
+    <section id="settings" class="screen hidden">
+      <div class="panel narrow">
+        <h2>Configurações</h2>
+        <h3 class="settings-section">🎮 Controles</h3>
+        <table class="binds">
+          <tr><td>Girar a mira</td><td><span class="fixed">A D / ← → / arrastar o mouse</span></td></tr>
+          <tr><td>Efeito (seguida / puxada)</td><td><span class="fixed">W S / ↑ ↓</span></td></tr>
+          <tbody id="binds-actions"></tbody>
+        </table>
+        <p id="binds-msg" class="hint">Clique numa tecla para trocar. Mira e efeito são fixos.</p>
+        <h3 class="settings-section">🔊 Som</h3>
+        <div class="volumes">
+          <label><span>Geral</span><input id="vol-master" type="range" min="0" max="100" /><b id="vol-master-v"></b></label>
+          <label><span>Música</span><input id="vol-music" type="range" min="0" max="100" /><b id="vol-music-v"></b></label>
+          <label><span>Efeitos</span><input id="vol-sfx" type="range" min="0" max="100" /><b id="vol-sfx-v"></b></label>
+        </div>
+        <div class="row">
+          <button id="binds-reset" class="btn small">Restaurar padrão</button>
+          <button id="settings-close" class="btn primary">Fechar</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
