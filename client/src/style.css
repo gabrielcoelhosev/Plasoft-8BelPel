@@ -168,3 +168,6 @@ kbd { background: #fff; color: #111; border-radius: 4px; padding: 0 5px; font-fa
 .dev-walk-hud kbd { background: #fff; color: #111; border-radius: 4px; padding: 0 5px; margin: 0 1px; font-size: 12px; }
 .dev-walk-hud #dev-walk-pos { margin-left: 10px; opacity: .7; font-family: monospace; }
 #dev-walk { margin-left: 6px; }
+
+/* Pod no pátio */
+.vape-prompt { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 20; background: rgba(60,10,90,.75); color: #fff; padding: 10px 18px; border-radius: 12px; font-size: 16px; font-weight: bold; pointer-events: none; box-shadow: 0 0 18px rgba(192,64,255,.5); }

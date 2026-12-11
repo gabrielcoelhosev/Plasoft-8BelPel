@@ -58,6 +58,7 @@ import { buildBall, buildCue, buildGuide, buildTable, FLOOR_Y, placeBall, poseCu
 import { buildPerson, type PersonView } from "./people";
 import { buildCueModel } from "./cues";
 import { FreeCam } from "./freecam";
+import { Vape } from "./vape";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -76,7 +77,10 @@ camera.position.set(3, 1.6, 2.4);
 camera.lookAt(0, 0, 0);
 
 const bar = buildBar(scene);
-const freeCam = new FreeCam(canvas, bar.root);
+const freeCam = new FreeCam(canvas, bar.root, bar.walkable);
+// A câmera entra na cena para o pod (filho dela) aparecer
+scene.add(camera);
+const vape = new Vape(scene, camera);
 scene.add(buildTable());
 const ballViews: BallView[] = Array.from({ length: 16 }, (_, n) => {
   const b = buildBall(n);
@@ -1232,6 +1236,10 @@ function frame() {
   const mine = isMyTurn(s) && !shotSent && !paused && !settingsOpen();
 
   // ---------------------------------------------------------- controles
+  // Pod no pátio (lido antes de limpar as teclas de quem não está jogando)
+  const fp = freeCam.position;
+  const inPatio = freeCam.active && fp.x > bar.patio.x0 && fp.x < bar.patio.x1 && fp.z > bar.patio.z0 && fp.z < bar.patio.z1;
+  const vapePressed = consumePress("KeyF") && inPatio && !paused && !settingsOpen();
   const canWalk = !!room && s?.phase === "playing" && !isMyTurn(s) && !paused && !settingsOpen();
   if (devWalk) {
     if (consumeAction("walk")) stopDevWalk();
@@ -1366,6 +1374,10 @@ function frame() {
 
   syncPeople(s, time, dt);
   updateCamera(s, time, dt);
+  vape.update(dt, inPatio, vapePressed);
+  const vp = vape.prompt(inPatio);
+  setText("vape-prompt", vp ?? "");
+  $("vape-prompt").classList.toggle("hidden", !vp);
   if (s && m && s.phase !== "lobby") updateHud(s, now);
   bar.fixture.visible = camera.position.y < 0.95;
   bar.animate(time);

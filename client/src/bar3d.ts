@@ -734,7 +734,18 @@ export interface BarView {
   lamp: THREE.DirectionalLight;
   /** Luminária (escondida quando a câmera sobe acima dela, para não tapar a mesa). */
   fixture: THREE.Group;
+  /** Áreas onde dá para andar (mundo, x0 < x1, z0 < z1): sala, vão da porta aberta e pátio. */
+  walkable: Rect[];
+  /** Pátio lá fora (onde dá para fumar um pod). */
+  patio: Rect;
   animate(t: number): void;
+}
+
+export interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
 }
 
 /** Céu em volta de tudo: azul em cima, clareando no horizonte, com umas nuvens. Visto só pelas janelas e portas. */
@@ -950,6 +961,8 @@ export function buildBar(scene: THREE.Scene): BarView {
   root.add(skyDome());
   scene.fog = null;
   const CEIL = FLOOR_Y + ROOM_H;
+  const walkable: Rect[] = [{ x0: -ROOM_X, x1: ROOM_X, z0: -ROOM_Z, z1: ROOM_Z }];
+  let patio: Rect = { x0: 0, x1: 0, z0: 0, z1: 0 };
 
   // Luz: sala clara de escritório + pendente quente em cima da mesa
   root.add(new THREE.HemisphereLight("#ffffff", "#8a7460", 1.25));
@@ -1043,10 +1056,12 @@ export function buildBar(scene: THREE.Scene): BarView {
     // Duas janelas na fachada lisa do prédio (viradas para o pátio)
     for (const wz of [-2, -4.6]) outside.add(buildingWindow(door.u0, wz));
     outside.add(blueBuilding(door.u0 - 0.01, 2.6, -yardD - 1.2, -14));
-    // Duas folhas de correr de vidro, com perfil de alumínio
+    // Duas folhas de correr de vidro, com perfil de alumínio. A da esquerda fica aberta
+    // (correu para trás da outra), para dar para sair no pátio.
     const w = (door.u1 - door.u0) / 2;
+    const slide = w * 0.85;
     for (let i = 0; i < 2; i++) {
-      const cx = door.u0 + w / 2 + i * w;
+      const cx = door.u0 + w / 2 + i * w + (i === 0 ? slide : 0);
       const dz = i === 0 ? -0.05 : -0.1;
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, door.v1), glass);
       pane.position.set(cx, door.v1 / 2, dz);
@@ -1056,7 +1071,13 @@ export function buildBar(scene: THREE.Scene): BarView {
       box(g, w, 0.04, 0.03, alu, cx, door.v1 - 0.02, dz);
       box(g, w, 0.04, 0.03, alu, cx, 0.02, dz);
     }
-    box(g, 0.02, 0.3, 0.03, darkAlu, door.u0 + w - 0.06, 1.05, -0.02);
+    box(g, 0.02, 0.3, 0.03, darkAlu, door.u0 + w - 0.06 + slide, 1.05, -0.02);
+    // Áreas de andar (a parede do fundo não gira: x local = x do mundo)
+    const wallZ = SIDES.back.z;
+    const outZ = wallZ - 0.16;
+    walkable.push({ x0: door.u0, x1: door.u0 + slide, z0: outZ - 0.4, z1: wallZ + 0.4 });
+    patio = { x0: door.u0, x1: door.u1, z0: outZ - yardD, z1: outZ };
+    walkable.push(patio);
 
     // Pilar azul-marinho (igual ao da parede dos valores) e uma porta à esquerda dele
     box(g, 0.7, ROOM_H, 0.3, std(NAVY, 0.9), -0.65, ROOM_H / 2, 0.15);
@@ -1341,6 +1362,8 @@ export function buildBar(scene: THREE.Scene): BarView {
     root,
     lamp,
     fixture,
+    walkable,
+    patio,
     animate() {},
   };
 }

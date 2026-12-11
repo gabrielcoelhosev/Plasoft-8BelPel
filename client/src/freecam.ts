@@ -1,12 +1,13 @@
 /**
  * Câmera livre em primeira pessoa: andar pelo bar enquanto espera a vez.
  * - WASD / setas andam, mouse olha (clique trava o mouse; Esc solta), Shift corre.
- * - Colisão simples em 2D: paredes da sala, a mesa e os móveis (caixas dos meshes do cenário).
+ * - Colisão simples em 2D: só anda dentro das áreas liberadas (sala, vão da porta, pátio),
+ *   desviando da mesa e dos móveis (caixas dos meshes do cenário).
  */
 import * as THREE from "three";
 import { HALF_L, HALF_W } from "@plasoft/shared";
 import { FLOOR_Y } from "./table3d";
-import { ROOM_X, ROOM_Z } from "./bar3d";
+import type { Rect } from "./bar3d";
 
 const EYE = 1.62;
 const RADIUS = 0.22;
@@ -31,11 +32,21 @@ export class FreeCam {
   private pitch = 0;
   private bob = 0;
   private colliders: Box2[] = [];
+  private areas: Box2[];
 
   constructor(
     private canvas: HTMLCanvasElement,
     sceneRoot: THREE.Object3D,
+    walkable: Rect[],
   ) {
+    // Áreas encolhidas pelo raio do corpo. A primeira é a sala e a última o pátio; o vão da porta
+    // (no meio) só encolhe em x, para emendar uma na outra.
+    this.areas = walkable.map((r, i) => ({
+      x0: r.x0 + RADIUS + 0.05,
+      x1: r.x1 - RADIUS - 0.05,
+      z0: r.z0 + (i === 0 ? RADIUS + 0.05 : i === walkable.length - 1 ? RADIUS : 0),
+      z1: r.z1 - (i === 0 ? RADIUS + 0.05 : i === walkable.length - 1 ? RADIUS : 0),
+    }));
     this.colliders.push({ x0: -TABLE_X, x1: TABLE_X, z0: -TABLE_Z, z1: TABLE_Z });
     // Móveis: tudo que fica na altura do corpo e não é parede/chão (peças grandes ficam de fora)
     sceneRoot.updateMatrixWorld(true);
@@ -53,6 +64,11 @@ export class FreeCam {
       if (w > 3 || d > 3) return;
       this.colliders.push({ x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z });
     });
+  }
+
+  /** Posição atual (x, z) no mundo. */
+  get position() {
+    return { x: this.x, z: this.z };
   }
 
   get locked() {
@@ -128,8 +144,24 @@ export class FreeCam {
           this.z += opts[0][1];
         }
       }
-      this.x = Math.max(-ROOM_X + RADIUS + 0.05, Math.min(ROOM_X - RADIUS - 0.05, this.x));
-      this.z = Math.max(-ROOM_Z + RADIUS + 0.05, Math.min(ROOM_Z - RADIUS - 0.05, this.z));
+      this.clampToAreas();
     }
+  }
+
+  /** Fica dentro de alguma área de andar: se saiu de todas, volta para o ponto mais perto. */
+  private clampToAreas() {
+    let best: [number, number] | null = null;
+    let bestD = Infinity;
+    for (const a of this.areas) {
+      const x = Math.max(a.x0, Math.min(a.x1, this.x));
+      const z = Math.max(a.z0, Math.min(a.z1, this.z));
+      const d = (x - this.x) ** 2 + (z - this.z) ** 2;
+      if (d === 0) return;
+      if (d < bestD) {
+        bestD = d;
+        best = [x, z];
+      }
+    }
+    if (best) [this.x, this.z] = best;
   }
 }
