@@ -14,6 +14,7 @@ import {
   DIFFICULTIES,
   emptyState,
   evaluateShot,
+  penaltyBallFor,
   FOOT_SPOT,
   getCharacter,
   GROUP_LABEL,
@@ -307,6 +308,12 @@ export class PoolRoom extends Room {
     Object.assign(this.table.balls[0], { x: p.x, z: p.z, on: true, vx: 0, vz: 0 });
   }
 
+  /** Sinuca BR: falta dá de brinde a bola de número menor do oponente. */
+  private dropPenaltyBall(n: number, to: Seat) {
+    Object.assign(this.table.balls[n], { on: false, vx: 0, vz: 0 });
+    this.emit({ type: "shot", text: `Falta: a ${n} de ${sideName(to)} cai de brinde.` });
+  }
+
   private member(id: string): Member {
     const p = this.players.get(id)!;
     return { id, name: p.name, character: p.character, bot: false };
@@ -445,6 +452,7 @@ export class PoolRoom extends Room {
     if (out.foul) {
       this.emit({ type: "foul", text: `Falta de ${shooter.name}: ${out.foul}. A branca volta para a marca.`, playerId: shooter.id });
     }
+    if (out.penaltyBall !== null) this.dropPenaltyBall(out.penaltyBall, other);
     if (!out.keepTurn) {
       m.turn = (1 - m.turn) as 0 | 1;
       // Time: cada vez que pega a mesa, taca o próximo da fila do time
@@ -568,7 +576,11 @@ export class PoolRoom extends Room {
             const shooter = m.seats[m.turn];
             m.turn = (1 - m.turn) as 0 | 1;
             rotate(m.seats[m.turn]);
-            if (!m.breakShot) this.respotCue();
+            if (!m.breakShot) {
+              this.respotCue();
+              const pen = penaltyBallFor(this.table, m.seats[m.turn].group);
+              if (pen !== null) this.dropPenaltyBall(pen, m.seats[m.turn]);
+            }
             this.emit({ type: "foul", text: `Tempo esgotado para ${shooter.name}! Vez de ${m.seats[m.turn].name}, branca na marca.`, playerId: shooter.id });
             this.beginTurn();
           }

@@ -9,6 +9,7 @@
  */
 import * as THREE from "three";
 import { FLOOR_Y } from "./table3d";
+import { buildGolCar } from "./car";
 
 export const ROOM_X = 5.5;
 export const ROOM_Z = 4.5;
@@ -126,29 +127,6 @@ function grassTex() {
     },
     [8, 8],
   );
-}
-
-/** Vista da janela: prédio branco do vizinho com janelas, céu claro. */
-function windowViewTex() {
-  return canvasTex(512, 384, (g) => {
-    const sky = g.createLinearGradient(0, 0, 0, 384);
-    sky.addColorStop(0, "#dfeaf2");
-    sky.addColorStop(1, "#f6f8f9");
-    g.fillStyle = sky;
-    g.fillRect(0, 0, 512, 384);
-    g.fillStyle = "#eef0ef";
-    g.fillRect(0, 90, 512, 294);
-    g.fillStyle = "#d9dcdb";
-    g.fillRect(0, 90, 512, 6);
-    for (let y = 120; y < 384; y += 80) {
-      for (let x = 20; x < 512; x += 120) {
-        g.fillStyle = "#b9c3c8";
-        g.fillRect(x, y, 80, 46);
-        g.fillStyle = "#e4e8e8";
-        for (let k = 0; k < 46; k += 6) g.fillRect(x, y + k, 80, 2);
-      }
-    }
-  });
 }
 
 /** Adesivo "Nossos Valores" da parede, com os ícones de traço azul-marinho. */
@@ -759,10 +737,217 @@ export interface BarView {
   animate(t: number): void;
 }
 
+/** Céu em volta de tudo: azul em cima, clareando no horizonte, com umas nuvens. Visto só pelas janelas e portas. */
+function skyDome() {
+  const tex = canvasTex(1024, 512, (g) => {
+    const grad = g.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, "#3f86d6");
+    grad.addColorStop(0.35, "#7fb6ea");
+    grad.addColorStop(0.5, "#cfe3f2");
+    grad.addColorStop(1, "#dfe9ef");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 1024, 512);
+    // Nuvens: grupos de bolinhas brancas translúcidas
+    for (let i = 0; i < 26; i++) {
+      const cx = Math.random() * 1024;
+      const cy = 60 + Math.random() * 170;
+      const n = 5 + Math.floor(Math.random() * 6);
+      for (let k = 0; k < n; k++) {
+        const r = 10 + Math.random() * 22;
+        g.fillStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.35})`;
+        g.beginPath();
+        g.ellipse(cx + (Math.random() - 0.5) * 90, cy + (Math.random() - 0.5) * 16, r * 1.8, r, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(48, 32, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false }));
+  sky.renderOrder = -1;
+  return sky;
+}
+
+/** Janela de alumínio numa fachada virada para +x (centro em x, z; peitoril a 1 m do chão). */
+function buildingWindow(x: number, z: number) {
+  const g = new THREE.Group();
+  const w = 1.2;
+  const h = 1.1;
+  const y = 1.0 + h / 2;
+  const frame = new THREE.MeshBasicMaterial({ color: "#d4d8db" });
+  const glassTex = canvasTex(128, 128, (c) => {
+    const grad = c.createLinearGradient(0, 0, 128, 128);
+    grad.addColorStop(0, "#8fb4d4");
+    grad.addColorStop(0.45, "#2c3e5e");
+    grad.addColorStop(1, "#1c2840");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+    // Reflexo do céu
+    c.fillStyle = "rgba(255,255,255,0.18)";
+    c.beginPath();
+    c.moveTo(10, 0);
+    c.lineTo(50, 0);
+    c.lineTo(0, 70);
+    c.lineTo(0, 20);
+    c.fill();
+  });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: glassTex }));
+  glass.rotation.y = Math.PI / 2;
+  glass.position.set(0.005, y, 0);
+  g.add(glass);
+  const t = 0.06;
+  box(g, 0.07, t, w + t * 2, frame, 0.03, y + h / 2 + t / 2, 0);
+  box(g, 0.07, t, w + t * 2, frame, 0.03, y - h / 2 - t / 2, 0);
+  box(g, 0.07, h, t, frame, 0.03, y, w / 2 + t / 2);
+  box(g, 0.07, h, t, frame, 0.03, y, -w / 2 - t / 2);
+  box(g, 0.05, h, 0.04, frame, 0.03, y, 0);
+  // Peitoril
+  box(g, 0.14, 0.04, w + 0.25, frame, 0.07, y - h / 2 - t - 0.02, 0);
+  g.position.set(x, 0, z);
+  return g;
+}
+
+/** Bloco de prédio comercial azul com fileiras de janelas: base de x0..x1, z0..z1 (chão em y = 0). */
+function blueBuilding(x0: number, x1: number, z0: number, z1: number, plainPlusX = false) {
+  const H = 16;
+  const W = Math.abs(x1 - x0);
+  const D = Math.abs(z1 - z0);
+  // Um quadro da fachada = 2 janelas × 2 andares (2,4 m × 6,4 m)
+  const tile = (base: string) =>
+    canvasTex(256, 512, (g) => {
+      g.fillStyle = base;
+      g.fillRect(0, 0, 256, 512);
+      for (let f = 0; f < 2; f++) {
+        g.fillStyle = "rgba(255,255,255,0.18)";
+        g.fillRect(0, f * 256, 256, 8);
+        for (let c = 0; c < 2; c++) {
+          const lit = (f + c) % 3 === 0;
+          g.fillStyle = lit ? "#a9c4dc" : "#26355f";
+          g.fillRect(c * 128 + 14, f * 256 + 40, 100, 170);
+          g.fillStyle = "rgba(255,255,255,0.12)";
+          g.fillRect(c * 128 + 14, f * 256 + 40, 35, 170);
+        }
+      }
+    });
+  const face = (base: string, width: number) => {
+    const t = tile(base);
+    t.repeat.set(width / 2.4, H / 6.4);
+    return new THREE.MeshBasicMaterial({ map: t });
+  };
+  const roof = new THREE.MeshBasicMaterial({ color: "#2b3866" });
+  // Ordem das faces do BoxGeometry: +x, -x, +y, -y, +z, -z
+  const plain = new THREE.MeshBasicMaterial({ color: "#3a4c88" });
+  const mats = [plainPlusX ? plain : face("#33447a", D), face("#3d4f8c", D), roof, roof, face("#3d4f8c", W), face("#33447a", W)];
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mats);
+  b.position.y = H / 2;
+  g.add(b);
+  // Platibanda e caixa d'água em cima
+  const top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.4, D + 0.2), roof);
+  top.position.y = H + 0.2;
+  g.add(top);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.6), new THREE.MeshBasicMaterial({ color: "#d9dcdf" }));
+  tank.position.set(0, H + 1, 0);
+  g.add(tank);
+  g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  return g;
+}
+
+/**
+ * Garagem do lado de fora da janela da frente: muros brancos (como os do pátio), chão de concreto,
+ * portão de correr no fundo e o Gol branco plotado da Plasoft estacionado de lado.
+ * Coordenadas da parede (x ao longo dela, -z para fora).
+ */
+function garage(winU0: number, winU1: number) {
+  const g = new THREE.Group();
+  g.position.z = -0.16;
+  const cx = (winU0 + winU1) / 2;
+  const u0 = cx - 2.7;
+  // Mais comprida para o lado do portão (direita de quem olha de dentro)
+  const u1 = cx + 4.2;
+  const w = u1 - u0;
+  const mid = (u0 + u1) / 2;
+  const d = 3.6;
+  const wallH = 2.2;
+  const t = 0.14;
+
+  const concrete = canvasTex(256, 256, (c) => {
+    c.fillStyle = "#b9bab5";
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2500; i++) {
+      const v = 150 + Math.random() * 60;
+      c.fillStyle = `rgba(${v},${v},${v - 4},0.35)`;
+      c.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    c.strokeStyle = "rgba(80,80,80,0.35)";
+    c.lineWidth = 2;
+    c.strokeRect(0, 0, 256, 256);
+  }, [w / 1.8, d / 1.8]);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: concrete }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(mid, 0.002, -d / 2);
+  g.add(floor);
+  // Mancha de óleo embaixo do motor
+  const oil = new THREE.Mesh(new THREE.CircleGeometry(0.35, 20), new THREE.MeshBasicMaterial({ color: "#6f706c", transparent: true, opacity: 0.45, depthWrite: false }));
+  oil.rotation.x = -Math.PI / 2;
+  oil.scale.set(1.4, 1, 1);
+  oil.position.set(cx + 1.6, 0.004, -d / 2);
+  g.add(oil);
+
+  const lit = new THREE.MeshBasicMaterial({ color: "#e4e8e5" });
+  const shade = new THREE.MeshBasicMaterial({ color: "#c9cfcc" });
+  const coping = new THREE.MeshBasicMaterial({ color: "#a9b0ad" });
+  const farMat = new THREE.MeshBasicMaterial({ color: "#d6dbd8" });
+  // Esquerda e fundo: muro liso
+  box(g, t, wallH, d, lit, u0 - t / 2, wallH / 2, -d / 2);
+  box(g, w + t * 2, wallH, t, farMat, mid, wallH / 2, -d - t / 2);
+  box(g, t + 0.04, 0.04, d + 0.04, coping, u0 - t / 2, wallH + 0.02, -d / 2);
+  box(g, w + t * 2 + 0.04, 0.04, t + 0.04, coping, mid, wallH + 0.02, -d - t / 2);
+
+  // Direita (na frente do carro): portão de correr de chapa cinza entre dois pedaços de muro
+  const gateW = 3.0;
+  const gateZ = -d / 2 - 0.05;
+  const z0 = gateZ + gateW / 2;
+  const z1 = gateZ - gateW / 2;
+  box(g, t, wallH, -z0, shade, u1 + t / 2, wallH / 2, z0 / 2);
+  box(g, t, wallH, z1 + d + t, shade, u1 + t / 2, wallH / 2, (z1 - d - t) / 2);
+  box(g, t + 0.04, 0.04, -z0 + 0.02, coping, u1 + t / 2, wallH + 0.02, z0 / 2);
+  box(g, t + 0.04, 0.04, z1 + d + t + 0.02, coping, u1 + t / 2, wallH + 0.02, (z1 - d - t) / 2);
+  const gateTex = canvasTex(512, 256, (c) => {
+    c.fillStyle = "#6d7378";
+    c.fillRect(0, 0, 512, 256);
+    for (let x = 0; x < 512; x += 16) {
+      c.fillStyle = "#7e858a";
+      c.fillRect(x, 0, 8, 256);
+      c.fillStyle = "#5b6064";
+      c.fillRect(x + 8, 0, 2, 256);
+    }
+    c.fillStyle = "#4a4f53";
+    c.fillRect(0, 0, 512, 10);
+    c.fillRect(0, 246, 512, 10);
+  });
+  box(g, 0.05, wallH - 0.1, gateW, new THREE.MeshBasicMaterial({ map: gateTex }), u1 + 0.04, (wallH - 0.1) / 2, gateZ);
+  // Trilho no chão e puxador
+  box(g, 0.06, 0.03, gateW + 0.4, std("#3a3d40", 0.5, 0.5), u1 - 0.02, 0.015, gateZ);
+  box(g, 0.04, 0.3, 0.04, std("#2a2a2a", 0.5, 0.5), u1, 1.05, z1 + 0.15);
+
+  // Arandela no muro
+  box(g, 0.14, 0.2, 0.08, std("#2a2a2a", 0.5), u0 + 0.02, 1.9, -1.6).rotation.y = Math.PI / 2;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: "#fff6d8" }));
+  bulb.position.set(u0 + 0.08, 1.85, -1.6);
+  g.add(bulb);
+
+  // O Gol, de lado para a janela, de frente para o portão (direita de quem olha de dentro)
+  const car = buildGolCar();
+  car.position.set(cx + 0.25, 0, gateZ);
+  g.add(car);
+  return g;
+}
+
 export function buildBar(scene: THREE.Scene): BarView {
   const root = new THREE.Group();
   scene.add(root);
-  scene.background = new THREE.Color("#eef3f6");
+  scene.background = new THREE.Color("#cfe3f2");
+  root.add(skyDome());
   scene.fog = null;
   const CEIL = FLOOR_Y + ROOM_H;
 
@@ -829,23 +1014,35 @@ export function buildBar(scene: THREE.Scene): BarView {
     const outside = new THREE.Group();
     outside.position.z = -0.16;
     g.add(outside);
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), new THREE.MeshBasicMaterial({ map: grassTex(), color: "#bfe8cf" }));
+    // Pátio fechado: os muros dos lados saem rente às bordas da porta e vão até o muro do fundo
+    const yardD = 7;
+    const yardW = door.u1 - door.u0;
+    const yardX = (door.u0 + door.u1) / 2;
+    const wallH = 2.2;
+    const wallT = 0.14;
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(yardW + 0.4, yardD + 0.2), new THREE.MeshBasicMaterial({ map: grassTex(), color: "#bfe8cf" }));
     grass.rotation.x = -Math.PI / 2;
-    grass.position.set(2, 0.001, -3.5);
+    grass.position.set(yardX, 0.001, -yardD / 2);
     outside.add(grass);
-    const white = new THREE.MeshBasicMaterial({ color: "#f3f5f3" });
-    const shade = new THREE.MeshBasicMaterial({ color: "#d9dedc" });
-    const sideWall = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.1), shade);
-    sideWall.rotation.y = -Math.PI / 2;
-    sideWall.position.set(4.3, 1.05, -2.6);
-    outside.add(sideWall);
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.3), white);
-    far.position.set(2, 1.15, -4.8);
-    outside.add(far);
-    box(outside, 0.08, 0.08, 0.04, darkAlu, 4.25, 1.5, -1.6);
-    const tower = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.5), new THREE.MeshBasicMaterial({ color: "#3d4f8c" }));
-    tower.position.set(0.6, 3.3, -6.5);
-    outside.add(tower);
+    const shade = new THREE.MeshBasicMaterial({ color: "#c9cfcc" });
+    const far = new THREE.MeshBasicMaterial({ color: "#d6dbd8" });
+    const coping = new THREE.MeshBasicMaterial({ color: "#a9b0ad" });
+    // Esquerda: a fachada do prédio azul. Direita (na sombra) e fundo: muro
+    box(outside, wallT, wallH, yardD, shade, door.u1 + wallT / 2, wallH / 2, -yardD / 2);
+    box(outside, yardW + wallT, wallH, wallT, far, yardX + wallT / 2, wallH / 2, -yardD - wallT / 2);
+    // Pingadeira em cima dos muros
+    box(outside, wallT + 0.04, 0.04, yardD + 0.04, coping, door.u1 + wallT / 2, wallH + 0.02, -yardD / 2);
+    box(outside, yardW + wallT + 0.04, 0.04, wallT + 0.04, coping, yardX + wallT / 2, wallH + 0.02, -yardD - wallT / 2);
+    // Faixa mais escura no pé dos muros (respingo da chuva)
+    const dirt = new THREE.MeshBasicMaterial({ color: "#b7bdb9" });
+    box(outside, 0.005, 0.12, yardD, dirt, door.u1 - 0.003, 0.06, -yardD / 2);
+    box(outside, yardW, 0.12, 0.005, dirt, yardX, 0.06, -yardD + 0.003);
+    // Prédio azul do vizinho, em L: a fachada dele é a parede da esquerda do pátio, e ele
+    // continua por trás do muro do fundo. Sai do chão e sobe bem alto.
+    outside.add(blueBuilding(door.u0 - 6, door.u0, 0, -14, true));
+    // Duas janelas na fachada lisa do prédio (viradas para o pátio)
+    for (const wz of [-2, -4.6]) outside.add(buildingWindow(door.u0, wz));
+    outside.add(blueBuilding(door.u0 - 0.01, 2.6, -yardD - 1.2, -14));
     // Duas folhas de correr de vidro, com perfil de alumínio
     const w = (door.u1 - door.u0) / 2;
     for (let i = 0; i < 2; i++) {
@@ -904,9 +1101,7 @@ export function buildBar(scene: THREE.Scene): BarView {
 
     // Janela entre a porta e o porta-tacos: caixilho branco, vidro, vista do vizinho e a caixa da persiana
     {
-      const view = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), new THREE.MeshBasicMaterial({ map: windowViewTex() }));
-      view.position.set((win.u0 + win.u1) / 2, 1.8, -0.8);
-      g.add(view);
+      g.add(garage(win.u0, win.u1));
       const cx = (win.u0 + win.u1) / 2;
       const w = win.u1 - win.u0;
       const h = win.v1 - win.v0;

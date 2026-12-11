@@ -311,6 +311,32 @@ document.querySelectorAll<HTMLElement>(".team-btn").forEach((b) => {
 $("back-lobby").onclick = () => room?.send("backToLobby");
 $("lan-url").textContent = location.host;
 
+// ------------------------------------------------------------------ modo dev: andar pelo bar
+
+/** Andar livre pelo cenário sem entrar numa sala (botão no menu ou ?andar na URL). */
+let devWalk = false;
+
+function startDevWalk() {
+  if (room) return;
+  devWalk = true;
+  $("menu").classList.add("hidden");
+  $("dev-walk-hud").classList.remove("hidden");
+  freeCam.enter(camera);
+}
+
+function stopDevWalk() {
+  devWalk = false;
+  freeCam.exit();
+  $("dev-walk-hud").classList.add("hidden");
+  showScreen("menu");
+}
+
+$("dev-walk").onclick = (e) => {
+  (e.currentTarget as HTMLElement).blur();
+  startDevWalk();
+};
+if (new URLSearchParams(location.search).has("andar")) startDevWalk();
+
 let lobbyKey = "";
 let settingsSynced = false;
 
@@ -502,6 +528,11 @@ $("pause-concede").onclick = () => {
 
 window.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
+  // Modo dev: Esc com o mouse solto sai (com o mouse travado, o Esc só solta o mouse)
+  if (devWalk && !freeCam.locked) {
+    stopDevWalk();
+    return;
+  }
   if (settingsOpen()) {
     if (!waitingAction) closeSettings();
     return;
@@ -738,7 +769,7 @@ function confirmPlacement() {
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (!room || paused || e.button !== 0) return;
+  if ((!room && !devWalk) || paused || e.button !== 0) return;
   if (freeCam.active) {
     freeCam.requestLock();
     if (!freeCam.locked) {
@@ -1202,7 +1233,13 @@ function frame() {
 
   // ---------------------------------------------------------- controles
   const canWalk = !!room && s?.phase === "playing" && !isMyTurn(s) && !paused && !settingsOpen();
-  if (consumeAction("walk") && !settingsOpen()) {
+  if (devWalk) {
+    if (consumeAction("walk")) stopDevWalk();
+    else {
+      const p = camera.position;
+      setText("dev-walk-pos", `x ${p.x.toFixed(2)} · z ${p.z.toFixed(2)}`);
+    }
+  } else if (consumeAction("walk") && !settingsOpen()) {
     if (freeCam.active) {
       freeCam.exit();
       banner("De volta à mesa", 1200);
@@ -1211,7 +1248,7 @@ function frame() {
       banner("Andando pelo bar: WASD anda, mouse olha (clique), Shift corre, P volta", 3500);
     }
   }
-  if (freeCam.active && (isMyTurn(s) || s?.phase !== "playing")) {
+  if (!devWalk && freeCam.active && (isMyTurn(s) || s?.phase !== "playing")) {
     freeCam.exit();
     if (isMyTurn(s)) banner("Sua vez!", 1500);
   }

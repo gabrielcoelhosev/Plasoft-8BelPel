@@ -25,6 +25,7 @@
           <p id="menu-error" class="error"></p>
           <p class="hint">Todo mundo na mesma rede abre o mesmo endereço e cai na mesma mesa. Bola 8: quem ganha fica, quem perde vai pro fim da fila.</p>
           <button class="btn small open-settings">⚙️ Configurações</button>
+          <button id="dev-walk" class="btn small">🚶 Modo dev: andar pelo bar</button>
         </div>
         <div class="showcase" id="menu-showcase">
           <div class="showcase-info"><span class="showcase-name"></span><small class="showcase-number"></small></div>
@@ -77,6 +78,11 @@
     </section>
 
     <!-- HUD -->
+    <div id="dev-walk-hud" class="dev-walk-hud hidden">
+      <b>Modo dev</b> · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · clique e mova o mouse para olhar · <kbd>Shift</kbd> correr · <kbd>P</kbd> sair
+      <span id="dev-walk-pos"></span>
+    </div>
+
     <section id="hud" class="hidden">
       <div class="scoreboard">
         <div id="seat-0" class="seat">

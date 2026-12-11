@@ -3,7 +3,8 @@
  * - Mesa aberta até alguém caçapar depois da saída: o grupo da primeira bola caçapada é dele.
  * - Continua jogando quem caçapa bola do próprio grupo sem fazer falta.
  * - Falta: branca caçapada, não acertar nada, ou acertar primeiro bola do outro grupo (ou a 8 fora
- *   de hora). Falta = vez do outro, com a branca de volta na marca (sinuca BR: sem bola na mão).
+ *   de hora). Falta = vez do outro, com a branca de volta na marca (sinuca BR: sem bola na mão),
+ *   e cai de brinde a bola de número menor do oponente (se ele já tem grupo).
  * - A 8: ganha quem caçapa a 8 depois de limpar o grupo, sem falta. Caçapou antes da hora,
  *   ou com falta, perde. Na saída, a 8 volta para a marca.
  */
@@ -27,6 +28,8 @@ export interface ShotOutcome {
   keepTurn: boolean;
   /** Falta: a branca volta para a marca de saída. */
   respotCue: boolean;
+  /** Falta: bola do oponente (a de número menor) que sai da mesa de brinde. */
+  penaltyBall: number | null;
   /** A 8 caiu na saída e volta para a marca. */
   respot8: boolean;
   /** Grupo que o jogador da vez ganhou nesta tacada. */
@@ -46,6 +49,12 @@ export function legalTargets(state: TableState, group: Group | null): number[] {
   if (!group) return state.balls.filter((b) => b.on && b.n !== 0 && b.n !== 8).map((b) => b.n);
   const own = ballsOfGroup(group).filter((n) => state.balls[n].on);
   return own.length ? own : [8];
+}
+
+/** Sinuca BR: na falta, cai a bola de número menor do grupo do oponente (null = mesa aberta ou só falta a 8). */
+export function penaltyBallFor(state: TableState, opponentGroup: Group | null): number | null {
+  if (!opponentGroup) return null;
+  return ballsOfGroup(opponentGroup).find((n) => state.balls[n].on) ?? null;
 }
 
 export function evaluateShot(rs: RulesState, after: TableState, log: ShotLog): ShotOutcome {
@@ -72,7 +81,7 @@ export function evaluateShot(rs: RulesState, after: TableState, log: ShotLog): S
     }
   }
 
-  const base: ShotOutcome = { foul, win: null, keepTurn: false, respotCue: !!foul, respot8: false, assignGroup: null, pottedOwn: [] };
+  const base: ShotOutcome = { foul, win: null, keepTurn: false, respotCue: !!foul, penaltyBall: foul ? penaltyBallFor(after, rs.groups[other]) : null, respot8: false, assignGroup: null, pottedOwn: [] };
 
   if (eight) {
     if (rs.breakShot) {

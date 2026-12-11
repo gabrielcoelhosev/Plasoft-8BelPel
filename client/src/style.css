@@ -162,3 +162,9 @@ kbd { background: #fff; color: #111; border-radius: 4px; padding: 0 5px; font-fa
 .players .tag.t0 { background: #2f7be6; color: #fff; }
 .players .tag.t1 { background: #e82028; color: #fff; }
 .seat-members { font-size: 11px; color: #ddd; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Modo dev: andar pelo bar */
+.dev-walk-hud { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; background: rgba(0,0,0,.62); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+.dev-walk-hud kbd { background: #fff; color: #111; border-radius: 4px; padding: 0 5px; margin: 0 1px; font-size: 12px; }
+.dev-walk-hud #dev-walk-pos { margin-left: 10px; opacity: .7; font-family: monospace; }
+#dev-walk { margin-left: 6px; }
