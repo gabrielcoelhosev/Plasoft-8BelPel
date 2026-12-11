@@ -20,7 +20,7 @@ export const FLOOR_Y = -TABLE_HEIGHT;
 
 const CLOTH = "#1f7a4d";
 const CUSHION_CLOTH = "#1a6b43";
-const WOOD = "#5a2f17";
+const WOOD = "#1c1c1e";
 
 // ------------------------------------------------------------------ contorno com as caçapas
 
@@ -206,8 +206,8 @@ export function buildTable(): THREE.Group {
   const clothMat = new THREE.MeshStandardMaterial({ color: "#ffffff", map: clothTexture(), roughness: 0.95 });
   const cushionMat = new THREE.MeshStandardMaterial({ color: CUSHION_CLOTH, roughness: 0.9 });
   const woodTex = woodTexture();
-  const woodMat = new THREE.MeshStandardMaterial({ color: "#ffffff", map: woodTex, roughness: 0.45, metalness: 0.05 });
-  const darkWood = new THREE.MeshStandardMaterial({ color: "#3a1d0e", roughness: 0.6 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: "#5c5c5c", map: woodTex, roughness: 0.5, metalness: 0 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: "#141415", roughness: 0.45 });
   const black = new THREE.MeshBasicMaterial({ color: "#020202" });
 
   const X = HALF_L + CUSHION_W;
@@ -354,22 +354,64 @@ export function buildTable(): THREE.Group {
   skirt.position.y = -0.17;
   skirt.castShadow = true;
   root.add(skirt);
-  const legGeo = new THREE.CylinderGeometry(0.08, 0.06, TABLE_HEIGHT - 0.29, 12);
+  // Pés quadrados e robustos, recuados dos cantos, com travessas nas cabeceiras
+  const legH = TABLE_HEIGHT - 0.29;
+  const legX = OX - 0.34;
+  const legZ = OZ - 0.2;
+  const legGeo = new THREE.BoxGeometry(0.17, legH, 0.17);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const leg = new THREE.Mesh(legGeo, darkWood);
-      leg.position.set(sx * (OX - 0.2), FLOOR_Y + (TABLE_HEIGHT - 0.29) / 2, sz * (OZ - 0.16));
+      leg.position.set(sx * legX, FLOOR_Y + legH / 2, sz * legZ);
       leg.castShadow = true;
       root.add(leg);
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 12), darkWood);
-      foot.position.set(leg.position.x, FLOOR_Y + 0.025, leg.position.z);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.06, 0.21), darkWood);
+      foot.position.set(leg.position.x, FLOOR_Y + 0.03, leg.position.z);
       root.add(foot);
+    }
+    for (const [y, dx] of [
+      [0.16, 0],
+      [0.3, 0.14],
+    ]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 2 * legZ), darkWood);
+      bar.position.set(sx * (legX + dx), FLOOR_Y + y, 0);
+      bar.castShadow = true;
+      root.add(bar);
     }
   }
   // Viga do meio
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2 * OX - 0.5, 0.1, 0.12), darkWood);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2 * legX, 0.1, 0.12), darkWood);
   beam.position.y = FLOOR_Y + 0.22;
   root.add(beam);
+
+  // Redinhas de macramê penduradas nas caçapas (azul com contas laranja)
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    pts.push(new THREE.Vector2(0.006 + Math.sin(t * Math.PI * 0.85) * 0.07 * (1 - t * 0.35), -t * 0.26));
+  }
+  pts.reverse();
+  const netGeo = new THREE.LatheGeometry(pts, 10);
+  const netMat = new THREE.MeshStandardMaterial({ color: "#2a3e86", roughness: 0.9, wireframe: true });
+  const netFill = new THREE.MeshStandardMaterial({ color: "#16224d", roughness: 1, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  const beadMat = new THREE.MeshStandardMaterial({ color: "#e0782e", roughness: 0.5 });
+  for (const p of POCKETS) {
+    const nx = p.side ? 0 : Math.sign(p.x) * (OX - 0.02);
+    const nz = Math.sign(p.z) * (OZ - (p.side ? 0.01 : 0.02));
+    const net = new THREE.Group();
+    net.position.set(nx, -0.06, nz);
+    net.add(new THREE.Mesh(netGeo, netMat), new THREE.Mesh(netGeo, netFill));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.005, 6, 20), beadMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.015;
+    net.add(ring);
+    for (let i = 0; i < 3; i++) {
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), beadMat);
+      bead.position.set(Math.cos(i * 2.1) * 0.03, -0.12 - i * 0.04, Math.sin(i * 2.1) * 0.03);
+      net.add(bead);
+    }
+    root.add(net);
+  }
   return root;
 }
 

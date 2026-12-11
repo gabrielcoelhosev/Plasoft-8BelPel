@@ -919,9 +919,10 @@ function syncPeople(s: Snapshot | null, time: number, dt: number) {
   // Quem está na fila fica no balcão
   const waiting = (s?.players ?? []).filter((p) => !inMatch.has(p.id));
   waiting.forEach((p, i) => {
-    const x = -1.9 + i * 0.75;
-    const z = 3.15;
-    wanted.set(p.id, { id: p.id, name: p.name, character: p.character, bot: false, x, z, face: Math.atan2(-x * 0.3, -z), active: false, shooter: false });
+    // Bancada na parede da esquerda (x = -5,5), do lado da bateria
+    const x = -4.15;
+    const z = -0.1 + i * 0.75;
+    wanted.set(p.id, { id: p.id, name: p.name, character: p.character, bot: false, x, z, face: Math.atan2(-x, -z * 0.3), active: false, shooter: false });
   });
 
   // Cria / remove

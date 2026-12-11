@@ -1,13 +1,21 @@
 /**
- * O boteco da Plasoft: salão com piso de taco, paredes de tijolinho, balcão com garrafas,
- * letreiro neon, logo da empresa, porta-tacos, lousa e a luminária em cima da mesa.
+ * A sala de jogos da Plasoft, montada a partir das fotos: piso de madeira, paredes cinza-claras,
+ * janela com o porta-tacos do lado, hidrante, bancada alta branca com
+ * banquetas e pendentes, pilar revestido de madeira, portas brancas, porta de vidro para o
+ * pátio de grama, adesivo "Nossos Valores", pufes e o pendente preto em cima da mesa.
+ *
+ * Cada parede tem um grupo próprio com coordenadas locais (u ao longo da parede, da esquerda para
+ * a direita de quem olha para ela; y a partir do chão; d saindo da parede para dentro da sala).
  */
 import * as THREE from "three";
 import { FLOOR_Y } from "./table3d";
 
-const ROOM_X = 6.5;
-const ROOM_Z = 5;
-const ROOM_H = 3.2;
+const ROOM_X = 5.5;
+const ROOM_Z = 4.5;
+const ROOM_H = 2.9;
+
+const WALL_COLOR = "#c9c6c0";
+const NAVY = "#2f3f7d";
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const c = document.createElement("canvas");
@@ -24,81 +32,723 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 }
 
+const std = (color: string, roughness = 0.8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+function box(parent: THREE.Object3D, w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+
+// ------------------------------------------------------------------ texturas
+
+/** Piso laminado: réguas compridas em tons de madeira média. Um quadro = 2,5 m. */
 function floorTex() {
   return canvasTex(
-    512,
-    512,
+    1024,
+    1024,
     (g) => {
-      // Taco de madeira em espinha
-      for (let y = 0; y < 512; y += 32) {
-        for (let x = 0; x < 512; x += 128) {
-          const off = (y / 32) % 2 ? 64 : 0;
-          const l = 38 + Math.random() * 10;
-          g.fillStyle = `hsl(${24 + Math.random() * 6}, ${45 + Math.random() * 10}%, ${l}%)`;
-          g.fillRect(x + off - 128, y, 128, 32);
-          g.fillRect(x + off, y, 128, 32);
-          g.strokeStyle = "rgba(0,0,0,0.35)";
-          g.strokeRect(x + off, y, 128, 32);
+      const rows = 13;
+      const rh = 1024 / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = -Math.random() * 400;
+        while (x < 1024) {
+          const len = 380 + Math.random() * 260;
+          const l = 31 + Math.random() * 11;
+          g.fillStyle = `hsl(${24 + Math.random() * 7}, ${30 + Math.random() * 10}%, ${l}%)`;
+          g.fillRect(x, r * rh, len, rh);
+          // Veios
+          for (let i = 0; i < 7; i++) {
+            const y = r * rh + Math.random() * rh;
+            g.strokeStyle = `rgba(${Math.random() < 0.5 ? "60,30,10" : "255,225,190"},${0.06 + Math.random() * 0.08})`;
+            g.lineWidth = 1 + Math.random() * 2;
+            g.beginPath();
+            g.moveTo(x, y);
+            for (let k = 0; k <= len; k += 40) g.lineTo(x + k, y + Math.sin(k / 70 + i * 3) * 2.5);
+            g.stroke();
+          }
+          g.fillStyle = "rgba(30,15,5,0.55)";
+          g.fillRect(x, r * rh, 2, rh);
+          x += len;
         }
+        g.fillStyle = "rgba(30,15,5,0.45)";
+        g.fillRect(0, r * rh, 1024, 2);
       }
     },
-    [6, 6],
+    [(ROOM_X * 2) / 2.5, (ROOM_Z * 2) / 2.5],
   );
 }
 
-function brickTex() {
+/** Revestimento do pilar: ripas horizontais de madeira em tons alternados. */
+function slatTex() {
+  return canvasTex(256, 1024, (g) => {
+    const n = 24;
+    const h = 1024 / n;
+    for (let i = 0; i < n; i++) {
+      const l = 30 + Math.random() * 16;
+      g.fillStyle = `hsl(${24 + Math.random() * 8}, ${28 + Math.random() * 12}%, ${l}%)`;
+      g.fillRect(0, i * h, 256, h);
+      for (let k = 0; k < 6; k++) {
+        const y = i * h + Math.random() * h;
+        g.strokeStyle = `rgba(${Math.random() < 0.5 ? "40,20,8" : "240,210,170"},${0.08 + Math.random() * 0.1})`;
+        g.lineWidth = 1 + Math.random() * 1.5;
+        g.beginPath();
+        g.moveTo(0, y);
+        for (let x = 0; x <= 256; x += 32) g.lineTo(x, y + Math.sin(x / 40 + k) * 2);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(20,10,4,0.5)";
+      g.fillRect(0, i * h, 256, 2);
+    }
+  });
+}
+
+/** Grama sintética do pátio, em placas. */
+function grassTex() {
   return canvasTex(
-    512,
+    256,
     256,
     (g) => {
-      g.fillStyle = "#cfc4b4";
-      g.fillRect(0, 0, 512, 256);
-      for (let row = 0; row < 8; row++) {
-        const off = row % 2 ? 32 : 0;
-        for (let x = -64; x < 512; x += 64) {
-          const l = 34 + Math.random() * 10;
-          g.fillStyle = `hsl(${12 + Math.random() * 8}, 45%, ${l}%)`;
-          g.fillRect(x + off + 2, row * 32 + 2, 60, 28);
-        }
+      g.fillStyle = "#2f9e62";
+      g.fillRect(0, 0, 256, 256);
+      const img = g.getImageData(0, 0, 256, 256);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = (Math.random() - 0.5) * 40;
+        img.data[i] += n * 0.5;
+        img.data[i + 1] += n;
+        img.data[i + 2] += n * 0.6;
       }
+      g.putImageData(img, 0, 0);
+      g.strokeStyle = "rgba(255,255,255,0.12)";
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, 254, 254);
     },
-    [5, 2],
+    [8, 8],
   );
 }
 
-function neonSign(text: string, sub: string) {
-  return canvasTex(1024, 300, (g) => {
-    g.fillStyle = "#0b0b12";
-    g.fillRect(0, 0, 1024, 300);
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.shadowColor = "#ff2a6d";
-    g.shadowBlur = 30;
-    g.fillStyle = "#ff5c8a";
-    g.font = "italic bold 120px 'Trebuchet MS', sans-serif";
-    g.fillText(text, 512, 120);
-    g.shadowColor = "#21d4fd";
-    g.fillStyle = "#7fe8ff";
-    g.font = "bold 58px 'Trebuchet MS', sans-serif";
-    g.fillText(sub, 512, 240);
+/** Vista da janela: prédio branco do vizinho com janelas, céu claro. */
+function windowViewTex() {
+  return canvasTex(512, 384, (g) => {
+    const sky = g.createLinearGradient(0, 0, 0, 384);
+    sky.addColorStop(0, "#dfeaf2");
+    sky.addColorStop(1, "#f6f8f9");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 512, 384);
+    g.fillStyle = "#eef0ef";
+    g.fillRect(0, 90, 512, 294);
+    g.fillStyle = "#d9dcdb";
+    g.fillRect(0, 90, 512, 6);
+    for (let y = 120; y < 384; y += 80) {
+      for (let x = 20; x < 512; x += 120) {
+        g.fillStyle = "#b9c3c8";
+        g.fillRect(x, y, 80, 46);
+        g.fillStyle = "#e4e8e8";
+        for (let k = 0; k < 46; k += 6) g.fillRect(x, y + k, 80, 2);
+      }
+    }
   });
 }
 
-function chalkboard() {
-  return canvasTex(512, 384, (g) => {
-    g.fillStyle = "#6b4423";
-    g.fillRect(0, 0, 512, 384);
-    g.fillStyle = "#1e2b22";
-    g.fillRect(18, 18, 476, 348);
-    g.fillStyle = "rgba(255,255,255,0.88)";
-    g.font = "bold 40px 'Comic Sans MS', 'Trebuchet MS', cursive";
+/** Adesivo "Nossos Valores" da parede, com os ícones de traço azul-marinho. */
+function valuesTex() {
+  return canvasTex(1400, 900, (g) => {
+    g.clearRect(0, 0, 1400, 900);
+    g.fillStyle = NAVY;
+    g.strokeStyle = NAVY;
+    g.lineCap = "round";
+    g.lineJoin = "round";
     g.textAlign = "center";
-    g.fillText("REGRAS DA CASA", 256, 70);
-    g.font = "28px 'Comic Sans MS', 'Trebuchet MS', cursive";
-    const lines = ["• Quem ganha fica", "• Quem perde paga o café", "• Branca na caçapa = falta", "• 8 antes da hora = perdeu", "• Proibido taco no pé do Zela"];
-    lines.forEach((l, i) => g.fillText(l, 256, 130 + i * 46));
+    g.textBaseline = "middle";
+
+    const label = (t: string, x: number, y: number) => {
+      g.font = "bold 34px 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif";
+      g.fillText(t, x, y);
+    };
+    const person = (x: number, y: number, s: number) => {
+      g.beginPath();
+      g.arc(x, y - s * 0.55, s * 0.32, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.ellipse(x, y + s * 0.35, s * 0.55, s * 0.5, 0, Math.PI, 0);
+      g.fill();
+    };
+    const star = (x: number, y: number, r: number) => {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rr = i % 2 ? r * 0.45 : r;
+        g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.closePath();
+      g.fill();
+    };
+
+    // Linha de cima: inovação, clientes, excelência, metas
+    {
+      const x = 190;
+      const y = 290;
+      g.lineWidth = 9;
+      g.beginPath();
+      g.arc(x, y - 12, 36, Math.PI * 0.8, Math.PI * 2.2);
+      g.lineTo(x + 16, y + 34);
+      g.lineTo(x - 16, y + 34);
+      g.closePath();
+      g.stroke();
+      g.fillRect(x - 16, y + 42, 32, 8);
+      g.fillRect(x - 12, y + 54, 24, 7);
+      for (const a of [-2.6, -2.1, -1.57, -1.05, -0.55]) {
+        g.beginPath();
+        g.moveTo(x + Math.cos(a) * 52, y - 12 + Math.sin(a) * 52);
+        g.lineTo(x + Math.cos(a) * 66, y - 12 + Math.sin(a) * 66);
+        g.stroke();
+      }
+      label("INOVAÇÃO", x, y + 105);
+    }
+    {
+      const x = 520;
+      const y = 300;
+      label("CLIENTES", x, y - 100);
+      person(x - 48, y + 6, 40);
+      person(x + 48, y + 6, 40);
+      person(x, y - 8, 52);
+    }
+    {
+      const x = 850;
+      const y = 280;
+      g.lineWidth = 8;
+      g.beginPath();
+      g.arc(x, y, 46, 0, Math.PI * 2);
+      g.stroke();
+      star(x, y, 28);
+      g.beginPath();
+      g.moveTo(x - 30, y + 38);
+      g.lineTo(x - 44, y + 92);
+      g.lineTo(x - 24, y + 80);
+      g.lineTo(x - 10, y + 96);
+      g.lineTo(x - 2, y + 46);
+      g.fill();
+      g.beginPath();
+      g.moveTo(x + 30, y + 38);
+      g.lineTo(x + 44, y + 92);
+      g.lineTo(x + 24, y + 80);
+      g.lineTo(x + 10, y + 96);
+      g.lineTo(x + 2, y + 46);
+      g.fill();
+      label("EXCELÊNCIA", x, y + 130);
+    }
+    {
+      const x = 1180;
+      const y = 300;
+      label("METAS", x, y - 100);
+      g.lineWidth = 8;
+      for (const r of [50, 32, 14]) {
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + 62, y - 62);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(x + 62, y - 62);
+      g.lineTo(x + 40, y - 66);
+      g.lineTo(x + 58, y - 84);
+      g.lineTo(x + 66, y - 84);
+      g.lineTo(x + 66, y - 76);
+      g.lineTo(x + 84, y - 58);
+      g.lineTo(x + 66, y - 40);
+      g.closePath();
+      g.fill();
+    }
+
+    // Título
+    g.save();
+    g.translate(700, 520);
+    g.scale(0.72, 1);
+    g.font = "bold 190px 'Arial Narrow', 'Roboto Condensed', Impact, Arial, sans-serif";
+    g.fillText("NOSSOS VALORES", 0, 0);
+    g.restore();
+
+    // Linha de baixo: trabalho em equipe, confiança, ética, responsabilidade
+    {
+      const x = 200;
+      const y = 720;
+      label("TRABALHO EM EQUIPE", x, y - 80);
+      person(x - 34, y + 10, 30);
+      person(x + 34, y + 10, 30);
+      person(x, y + 22, 36);
+    }
+    {
+      const x = 520;
+      const y = 720;
+      g.lineWidth = 12;
+      g.beginPath();
+      g.moveTo(x - 70, y - 10);
+      g.lineTo(x - 30, y - 10);
+      g.lineTo(x + 20, y + 30);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(x + 70, y - 10);
+      g.lineTo(x + 30, y - 10);
+      g.lineTo(x - 18, y + 30);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(x, y + 12, 26, 18, 0, 0, Math.PI * 2);
+      g.fill();
+      label("CONFIANÇA", x, y + 85);
+    }
+    {
+      const x = 830;
+      const y = 700;
+      g.lineWidth = 8;
+      g.beginPath();
+      g.moveTo(x, y - 50);
+      g.lineTo(x, y + 50);
+      g.moveTo(x - 30, y + 52);
+      g.lineTo(x + 30, y + 52);
+      g.moveTo(x - 60, y - 36);
+      g.lineTo(x + 60, y - 36);
+      for (const s of [-1, 1]) {
+        g.moveTo(x + s * 60, y - 36);
+        g.lineTo(x + s * 80, y + 10);
+        g.moveTo(x + s * 60, y - 36);
+        g.lineTo(x + s * 40, y + 10);
+      }
+      g.stroke();
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.arc(x + s * 60, y + 10, 22, 0, Math.PI);
+        g.fill();
+      }
+      label("ÉTICA", x, y + 105);
+    }
+    {
+      const x = 1170;
+      const y = 700;
+      g.lineWidth = 9;
+      g.beginPath();
+      g.arc(x, y + 6, 46, Math.PI * 0.1, Math.PI * 0.9);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(x, y + 40);
+      g.lineTo(x, y - 30);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(x - 22, y - 24, 22, 11, -0.6, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.ellipse(x + 22, y - 40, 22, 11, 0.6, 0, Math.PI * 2);
+      g.fill();
+      label("RESPONSABILIDADE", x, y + 105);
+    }
   });
 }
+
+// ------------------------------------------------------------------ paredes
+
+type Side = "back" | "front" | "left" | "right";
+type Hole = { u0: number; u1: number; v0: number; v1: number };
+
+const SIDES: Record<Side, { len: number; ry: number; x: number; z: number }> = {
+  /** Fundo: porta de vidro para o pátio, pilar azul, uma porta e a bandeira do Zela. */
+  back: { len: ROOM_X * 2, ry: 0, x: 0, z: -ROOM_Z },
+  /** Frente: porta, janela, porta-tacos, quadro do Zela, hidrante e bateria. */
+  front: { len: ROOM_X * 2, ry: Math.PI, x: 0, z: ROOM_Z },
+  /** Esquerda: logo, porta, pilar de madeira e a bancada alta com banquetas. */
+  left: { len: ROOM_Z * 2, ry: Math.PI / 2, x: -ROOM_X, z: 0 },
+  /** Direita: Nossos Valores, pilar azul e armário de vestiário. */
+  right: { len: ROOM_Z * 2, ry: -Math.PI / 2, x: ROOM_X, z: 0 },
+};
+
+function buildWall(root: THREE.Object3D, side: Side, holes: Hole[], wallMat: THREE.Material, trimMat: THREE.Material) {
+  const { len, ry, x, z } = SIDES[side];
+  const g = new THREE.Group();
+  g.position.set(x, FLOOR_Y, z);
+  g.rotation.y = ry;
+  root.add(g);
+  const s = new THREE.Shape();
+  s.moveTo(-len / 2, 0);
+  s.lineTo(len / 2, 0);
+  s.lineTo(len / 2, ROOM_H);
+  s.lineTo(-len / 2, ROOM_H);
+  s.closePath();
+  for (const h of holes) {
+    const p = new THREE.Path();
+    p.moveTo(h.u0, Math.max(h.v0, 0.002));
+    p.lineTo(h.u1, Math.max(h.v0, 0.002));
+    p.lineTo(h.u1, h.v1);
+    p.lineTo(h.u0, h.v1);
+    p.closePath();
+    s.holes.push(p);
+    // Espessura da parede no vão
+    const depth = 0.16;
+    box(g, h.u1 - h.u0, 0.01, depth, wallMat, (h.u0 + h.u1) / 2, h.v1, -depth / 2);
+    if (h.v0 > 0.01) box(g, h.u1 - h.u0, 0.01, depth, wallMat, (h.u0 + h.u1) / 2, h.v0, -depth / 2);
+    for (const u of [h.u0, h.u1]) box(g, 0.01, h.v1 - h.v0, depth, wallMat, u, (h.v0 + h.v1) / 2, -depth / 2);
+  }
+  const wall = new THREE.Mesh(new THREE.ShapeGeometry(s), wallMat);
+  wall.receiveShadow = true;
+  g.add(wall);
+  // Rodapé branco, interrompido nas portas
+  const cuts = holes.filter((h) => h.v0 < 0.01).sort((a, b) => a.u0 - b.u0);
+  let from = -len / 2;
+  for (const c of [...cuts, { u0: len / 2, u1: len / 2 }]) {
+    if (c.u0 - from > 0.01) box(g, c.u0 - from, 0.07, 0.012, trimMat, (from + c.u0) / 2, 0.035, 0.006);
+    from = c.u1;
+  }
+  return g;
+}
+
+// ------------------------------------------------------------------ móveis
+
+function barStool() {
+  const g = new THREE.Group();
+  const metal = std("#141414", 0.35, 0.6);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.06, 24), std("#1a1a1a", 0.45));
+  seat.position.y = 0.74;
+  g.add(seat);
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.74, 8), metal);
+    leg.position.set(Math.cos(a) * 0.15, 0.37, Math.sin(a) * 0.15);
+    leg.rotation.set(Math.sin(a) * -0.08, 0, Math.cos(a) * 0.08);
+    g.add(leg);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.01, 6, 24), metal);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.28;
+  g.add(ring);
+  // Encosto
+  for (const s of [-1, 1]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.3, 6), metal);
+    rod.position.set(s * 0.12, 0.9, 0.16);
+    g.add(rod);
+  }
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20, 1, true, -Math.PI / 4, Math.PI / 2), std("#1a1a1a", 0.45));
+  back.material.side = THREE.DoubleSide;
+  back.position.set(0, 1.0, -0.03);
+  g.add(back);
+  g.traverse((o) => (o.castShadow = true));
+  return g;
+}
+
+function sofa(width: number) {
+  const g = new THREE.Group();
+  const fabric = std("#4b4f56", 0.95);
+  const cushion = std("#565b63", 0.95);
+  const depth = 0.85;
+  const arm = 0.16;
+  // Base, braços e encosto (o grupo tem o encosto em z = 0, de costas para a parede)
+  const base = box(g, width, 0.22, depth, fabric, 0, 0.19, depth / 2);
+  base.castShadow = true;
+  for (const s of [-1, 1]) box(g, arm, 0.62, depth, fabric, s * (width / 2 - arm / 2), 0.39, depth / 2).castShadow = true;
+  box(g, width, 0.5, 0.18, fabric, 0, 0.55, 0.09).castShadow = true;
+  // Almofadas de assento e de encosto
+  const n = 3;
+  const inner = width - arm * 2;
+  const cw = inner / n;
+  for (let i = 0; i < n; i++) {
+    const x = -inner / 2 + cw * (i + 0.5);
+    const seat = box(g, cw - 0.02, 0.14, depth - 0.24, cushion, x, 0.37, 0.18 + (depth - 0.24) / 2 + 0.03);
+    seat.castShadow = true;
+    const back = box(g, cw - 0.03, 0.36, 0.14, cushion, x, 0.62, 0.25);
+    back.rotation.x = -0.12;
+  }
+  // Pezinhos pretos
+  for (const sx of [-1, 1]) {
+    for (const sz of [0.06, depth - 0.06]) {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.08, 8), std("#111", 0.5));
+      foot.position.set(sx * (width / 2 - 0.08), 0.04, sz);
+      g.add(foot);
+    }
+  }
+  return g;
+}
+
+/** Bateria vermelha: bumbo virado para +z (sala), banquinho do baterista em -z (parede). */
+function drumKit() {
+  const g = new THREE.Group();
+  const red = new THREE.MeshStandardMaterial({ color: "#c1121f", roughness: 0.25, metalness: 0.45 });
+  const head = std("#f3f1ea", 0.7);
+  const chrome = std("#d8dadc", 0.2, 0.95);
+  const brass = std("#c9a24a", 0.3, 0.9);
+  const black = std("#141414", 0.6);
+
+  const drum = (r: number, h: number) => {
+    const d = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32), [red, head, head]);
+    shell.castShadow = true;
+    d.add(shell);
+    for (const s of [-1, 1]) {
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(r + 0.004, 0.006, 6, 32), chrome);
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.y = (s * h) / 2;
+      d.add(hoop);
+    }
+    return d;
+  };
+  const rod = (x: number, y0: number, y1: number, z: number, r = 0.008) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 8), chrome);
+    m.position.set(x, (y0 + y1) / 2, z);
+    g.add(m);
+    return m;
+  };
+  const tripod = (x: number, z: number) => {
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.32, 6), chrome);
+      leg.position.set(x + Math.cos(a) * 0.1, 0.12, z + Math.sin(a) * 0.1);
+      leg.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
+      g.add(leg);
+    }
+  };
+  const cymbal = (x: number, y: number, z: number, r: number, tilt: number) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.015, r, 0.02, 32), brass);
+    c.position.set(x, y, z);
+    c.rotation.x = tilt;
+    c.castShadow = true;
+    g.add(c);
+    return c;
+  };
+
+  // Bumbo deitado
+  const kick = drum(0.27, 0.4);
+  kick.rotation.x = Math.PI / 2;
+  kick.position.set(0, 0.28, 0.2);
+  g.add(kick);
+  // Tons em cima do bumbo, inclinados para o baterista
+  for (const x of [-0.14, 0.14]) {
+    const tom = drum(0.11, 0.17);
+    tom.position.set(x, 0.75, 0.08);
+    tom.rotation.x = -0.35;
+    g.add(tom);
+  }
+  rod(0, 0.55, 0.68, 0.12);
+  // Surdo com três pés
+  const floorTom = drum(0.17, 0.3);
+  floorTom.position.set(-0.45, 0.5, -0.15);
+  g.add(floorTom);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.4;
+    rod(-0.45 + Math.cos(a) * 0.19, 0, 0.5, -0.15 + Math.sin(a) * 0.19, 0.006);
+  }
+  // Caixa na estante
+  const snare = drum(0.17, 0.13);
+  snare.position.set(0.3, 0.62, -0.25);
+  snare.rotation.x = -0.12;
+  g.add(snare);
+  tripod(0.3, -0.25);
+  rod(0.3, 0.1, 0.55, -0.25);
+  // Chimbal
+  tripod(0.58, -0.2);
+  rod(0.58, 0.1, 0.98, -0.2);
+  cymbal(0.58, 0.9, -0.2, 0.18, 0);
+  cymbal(0.58, 0.93, -0.2, 0.18, Math.PI).rotation.x = Math.PI;
+  // Ataque e condução
+  tripod(-0.2, 0.25);
+  rod(-0.2, 0.1, 1.22, 0.25);
+  cymbal(-0.2, 1.23, 0.25, 0.22, -0.3);
+  tripod(-0.62, 0.15);
+  rod(-0.62, 0.1, 1.02, 0.15);
+  cymbal(-0.62, 1.03, 0.15, 0.25, -0.2);
+  // Banquinho do baterista
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 24), black);
+  seat.position.set(0, 0.5, -0.55);
+  g.add(seat);
+  rod(0, 0.1, 0.46, -0.55, 0.015);
+  tripod(0, -0.55);
+  // Baquetas em cima da caixa
+  for (const s of [-1, 1]) {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.4, 6), std("#d9b98a", 0.5));
+    stick.rotation.set(Math.PI / 2, 0, s * 0.25);
+    stick.position.set(0.3 + s * 0.03, 0.7, -0.25);
+    g.add(stick);
+  }
+  return g;
+}
+
+/** Porta de armário de academia: chapa preta com as aletas de ventilação em cima e embaixo. */
+function lockerDoorTex() {
+  return canvasTex(128, 160, (g) => {
+    g.fillStyle = "#1b1c1e";
+    g.fillRect(0, 0, 128, 160);
+    g.fillStyle = "#050505";
+    for (const y0 of [14, 124]) {
+      for (let i = 0; i < 4; i++) g.fillRect(30, y0 + i * 6, 68, 3);
+    }
+    g.strokeStyle = "rgba(255,255,255,0.06)";
+    g.lineWidth = 2;
+    g.strokeRect(3, 3, 122, 154);
+  });
+}
+
+/**
+ * Armário de vestiário preto, do chão, com 2 andares (duas portas por coluna).
+ * O grupo tem o fundo em z = 0 (parede) e começa em x = 0, crescendo para +x.
+ */
+function lockers(length: number) {
+  const g = new THREE.Group();
+  const body = std("#141416", 0.55, 0.3);
+  const doorMat = new THREE.MeshStandardMaterial({ map: lockerDoorTex(), roughness: 0.45, metalness: 0.35 });
+  const chrome = std("#c9ccd0", 0.25, 0.9);
+  const depth = 0.45;
+  const plinth = 0.08;
+  const doorH = 0.5;
+  const cols = Math.round(length / 0.4);
+  const colW = length / cols;
+  const height = plinth + doorH * 2 + 0.03;
+  // Carcaça
+  const carcass = box(g, length, height, depth, body, length / 2, height / 2, depth / 2);
+  carcass.castShadow = true;
+  carcass.receiveShadow = true;
+  for (let c = 0; c < cols; c++) {
+    const x = colW * (c + 0.5);
+    for (let r = 0; r < 2; r++) {
+      const y = plinth + 0.01 + doorH * (r + 0.5);
+      box(g, colW - 0.018, doorH - 0.018, 0.02, doorMat, x, y, depth + 0.01);
+      // Puxador e fechadura
+      box(g, 0.016, 0.07, 0.02, chrome, x + colW / 2 - 0.06, y, depth + 0.03);
+      const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.01, 12), chrome);
+      lock.rotation.x = Math.PI / 2;
+      lock.position.set(x + colW / 2 - 0.06, y + 0.07, depth + 0.025);
+      g.add(lock);
+      // Plaquinha do número
+      box(g, 0.05, 0.025, 0.005, chrome, x, y + doorH / 2 - 0.09, depth + 0.022);
+    }
+  }
+  return g;
+}
+
+/** Porta branca fechada, com almofadas, batente e maçaneta, no grupo de uma parede (u = centro). */
+function closedDoor(g: THREE.Group, u: number, trim: THREE.Material) {
+  const w = 0.85;
+  const h = 2.1;
+  const leaf = box(g, w, h, 0.04, std("#f1f0ec", 0.5), u, h / 2, 0.02);
+  leaf.receiveShadow = true;
+  // Almofadas em baixo-relevo
+  const panel = std("#e8e7e2", 0.55);
+  box(g, w - 0.2, 0.75, 0.01, panel, u, 0.55, 0.045);
+  box(g, w - 0.2, 0.95, 0.01, panel, u, 1.5, 0.045);
+  // Batente
+  box(g, 0.06, h + 0.06, 0.05, trim, u - w / 2 - 0.03, (h + 0.06) / 2, 0.025);
+  box(g, 0.06, h + 0.06, 0.05, trim, u + w / 2 + 0.03, (h + 0.06) / 2, 0.025);
+  box(g, w + 0.18, 0.06, 0.05, trim, u, h + 0.03, 0.025);
+  // Maçaneta de alavanca
+  const metal = std("#c9ccd0", 0.25, 0.9);
+  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 16), metal);
+  rose.rotation.x = Math.PI / 2;
+  rose.position.set(u + w / 2 - 0.08, 1.0, 0.046);
+  g.add(rose);
+  box(g, 0.13, 0.018, 0.018, metal, u + w / 2 - 0.13, 1.0, 0.07);
+  box(g, 0.018, 0.018, 0.03, metal, u + w / 2 - 0.08, 1.0, 0.057);
+}
+
+/** Bandeira "ZELA REI DELAS": pano preto com coroa dourada, levemente ondulado, pendurado numa haste. */
+function zelaFlag() {
+  const g = new THREE.Group();
+  const W = 1.8;
+  const H = 1.1;
+  const tex = canvasTex(1024, 626, (c) => {
+    c.fillStyle = "#111114";
+    c.fillRect(0, 0, 1024, 626);
+    // Faixas douradas em cima e embaixo
+    c.fillStyle = "#d4a93a";
+    c.fillRect(0, 26, 1024, 14);
+    c.fillRect(0, 586, 1024, 14);
+    // Coroa
+    c.save();
+    c.translate(512, 150);
+    c.fillStyle = "#e5bd4f";
+    c.beginPath();
+    c.moveTo(-110, 60);
+    c.lineTo(-130, -50);
+    c.lineTo(-60, 5);
+    c.lineTo(0, -75);
+    c.lineTo(60, 5);
+    c.lineTo(130, -50);
+    c.lineTo(110, 60);
+    c.closePath();
+    c.fill();
+    c.fillRect(-112, 66, 224, 22);
+    c.fillStyle = "#c62828";
+    for (const [x, y] of [[-130, -50], [0, -75], [130, -50]]) {
+      c.beginPath();
+      c.arc(x, y, 14, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#ffffff";
+    c.font = "900 170px Impact, 'Arial Black', sans-serif";
+    c.fillText("ZELA", 512, 345);
+    c.fillStyle = "#e5bd4f";
+    c.font = "900 96px Impact, 'Arial Black', sans-serif";
+    c.fillText("REI DELAS", 512, 500);
+  });
+  const geo = new THREE.PlaneGeometry(W, H, 24, 8);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    // Ondas mais fundas embaixo, onde o pano está solto
+    p.setZ(i, 0.06 + Math.sin(x * 5.5) * 0.025 * (0.3 + (H / 2 - y) / H));
+  }
+  geo.computeVertexNormals();
+  const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }));
+  cloth.position.y = -H / 2 - 0.03;
+  g.add(cloth);
+  // Haste dourada com ponteiras e o cordão até o prego
+  const gold = std("#c9a24a", 0.3, 0.85);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, W + 0.16, 12), gold);
+  rod.rotation.z = Math.PI / 2;
+  rod.position.z = 0.06;
+  g.add(rod);
+  for (const s of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), gold);
+    tip.position.set(s * (W / 2 + 0.08), 0, 0.06);
+    g.add(tip);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.36, 4), std("#222"));
+    cord.position.set(s * (W / 4), 0.15, 0.025);
+    cord.rotation.set(0.1, 0, s * 1.0);
+    g.add(cord);
+  }
+  // Franja dourada embaixo
+  for (let i = 0; i < 36; i++) {
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.07, 4), gold);
+    const x = -W / 2 + (W * (i + 0.5)) / 36;
+    f.position.set(x, -H - 0.065, 0.06 + Math.sin(x * 5.5) * 0.025 * 1.3);
+    g.add(f);
+  }
+  return g;
+}
+
+function beanBag(color: string, roughness: number) {
+  const geo = new THREE.SphereGeometry(0.42, 32, 20);
+  const p = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = 1 + 0.06 * Math.sin(v.x * 11 + v.z * 7) * Math.cos(v.y * 9);
+    v.multiplyScalar(n);
+    // Achatado em baixo, com a "afundada" de quem sentou em cima
+    v.y = v.y < 0 ? v.y * 0.35 : v.y * 0.8 - 0.12 * Math.exp(-(v.x * v.x + v.z * v.z) * 12);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, std(color, roughness));
+  m.position.y = 0.15;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  const g = new THREE.Group();
+  g.add(m);
+  return g;
+}
+
+// ------------------------------------------------------------------ sala
 
 export interface BarView {
   root: THREE.Group;
@@ -112,12 +762,13 @@ export interface BarView {
 export function buildBar(scene: THREE.Scene): BarView {
   const root = new THREE.Group();
   scene.add(root);
-  scene.background = new THREE.Color("#140d09");
-  scene.fog = new THREE.Fog("#140d09", 9, 18);
+  scene.background = new THREE.Color("#eef3f6");
+  scene.fog = null;
+  const CEIL = FLOOR_Y + ROOM_H;
 
-  // Luzes: ambiente quente fraquinha + luminária da mesa forte
-  root.add(new THREE.HemisphereLight("#ffe2bd", "#2a1a10", 0.55));
-  const lamp = new THREE.DirectionalLight("#fff3dc", 2.4);
+  // Luz: sala clara de escritório + pendente quente em cima da mesa
+  root.add(new THREE.HemisphereLight("#ffffff", "#8a7460", 1.25));
+  const lamp = new THREE.DirectionalLight("#fff1dc", 2.2);
   lamp.position.set(0.3, 3, 0.2);
   lamp.target.position.set(0, 0, 0);
   lamp.castShadow = true;
@@ -132,251 +783,369 @@ export function buildBar(scene: THREE.Scene): BarView {
   lamp.shadow.bias = -0.0005;
   lamp.shadow.radius = 3;
   root.add(lamp, lamp.target);
-  // Luz pontual quente nos cantos do bar
-  for (const [x, z, c] of [
-    [-5, -3.6, "#ffb46b"],
-    [5, 3.6, "#ff7a59"],
-    [4.5, -3.8, "#7fd3ff"],
-  ] as const) {
-    const p = new THREE.PointLight(c, 6, 7, 1.6);
-    p.position.set(x, 2.4, z);
+
+  const glow = new THREE.MeshBasicMaterial({ color: "#fffaf0" });
+  // Plafons quadrados no teto
+  for (const [x, z] of [
+    [-2.8, -1.8],
+    [2.8, -1.8],
+    [-2.8, 1.6],
+    [2.8, 1.6],
+  ]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), glow);
+    panel.rotation.x = Math.PI / 2;
+    panel.position.set(x, CEIL - 0.005, z);
+    root.add(panel);
+    const p = new THREE.PointLight("#fff6ea", 5, 9, 1.4);
+    p.position.set(x, CEIL - 0.3, z);
     root.add(p);
   }
 
   // Piso e teto
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.7 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.45 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = FLOOR_Y;
   floor.receiveShadow = true;
   root.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), new THREE.MeshStandardMaterial({ color: "#2a1d15", roughness: 1 }));
+  const ceilMat = std("#f2f1ee", 1);
+  ceilMat.emissive.set("#e8e6e2");
+  ceilMat.emissiveIntensity = 0.45;
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_X * 2, ROOM_Z * 2), ceilMat);
   ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = FLOOR_Y + ROOM_H;
+  ceil.position.y = CEIL;
   root.add(ceil);
 
-  // Paredes
-  const brick = new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.95 });
-  const walls: [number, number, number, number][] = [
-    [0, -ROOM_Z, 0, ROOM_X * 2],
-    [0, ROOM_Z, Math.PI, ROOM_X * 2],
-    [-ROOM_X, 0, Math.PI / 2, ROOM_Z * 2],
-    [ROOM_X, 0, -Math.PI / 2, ROOM_Z * 2],
-  ];
-  for (const [x, z, ry, w] of walls) {
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, ROOM_H), brick);
-    wall.position.set(x, FLOOR_Y + ROOM_H / 2, z);
-    wall.rotation.y = ry;
-    wall.receiveShadow = true;
-    root.add(wall);
-    // Rodapé de madeira
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.04), new THREE.MeshStandardMaterial({ color: "#4a2a17", roughness: 0.6 }));
-    base.position.set(x, FLOOR_Y + 0.45, z);
-    base.rotation.y = ry;
-    base.translateZ(0.02);
-    root.add(base);
+  const wallMat = std(WALL_COLOR, 0.95);
+  const trim = std("#efeeea", 0.6);
+  const alu = std("#d9dcdd", 0.35, 0.6);
+  const darkAlu = std("#3a3d40", 0.4, 0.6);
+  const glass = new THREE.MeshStandardMaterial({ color: "#d8eef0", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.14, depthWrite: false });
+
+  // ---------------------------------------------------------------- fundo: porta de vidro para o pátio
+  {
+    const door: Hole = { u0: 0.9, u1: 3.7, v0: 0, v1: 2.35 };
+    const g = buildWall(root, "back", [door], wallMat, trim);
+    // Pátio: grama sintética, muros brancos, prédio azul lá no fundo
+    const outside = new THREE.Group();
+    outside.position.z = -0.16;
+    g.add(outside);
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), new THREE.MeshBasicMaterial({ map: grassTex(), color: "#bfe8cf" }));
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(2, 0.001, -3.5);
+    outside.add(grass);
+    const white = new THREE.MeshBasicMaterial({ color: "#f3f5f3" });
+    const shade = new THREE.MeshBasicMaterial({ color: "#d9dedc" });
+    const sideWall = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.1), shade);
+    sideWall.rotation.y = -Math.PI / 2;
+    sideWall.position.set(4.3, 1.05, -2.6);
+    outside.add(sideWall);
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.3), white);
+    far.position.set(2, 1.15, -4.8);
+    outside.add(far);
+    box(outside, 0.08, 0.08, 0.04, darkAlu, 4.25, 1.5, -1.6);
+    const tower = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.5), new THREE.MeshBasicMaterial({ color: "#3d4f8c" }));
+    tower.position.set(0.6, 3.3, -6.5);
+    outside.add(tower);
+    // Duas folhas de correr de vidro, com perfil de alumínio
+    const w = (door.u1 - door.u0) / 2;
+    for (let i = 0; i < 2; i++) {
+      const cx = door.u0 + w / 2 + i * w;
+      const dz = i === 0 ? -0.05 : -0.1;
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, door.v1), glass);
+      pane.position.set(cx, door.v1 / 2, dz);
+      g.add(pane);
+      box(g, 0.03, door.v1, 0.03, alu, cx - w / 2 + 0.015, door.v1 / 2, dz);
+      box(g, 0.03, door.v1, 0.03, alu, cx + w / 2 - 0.015, door.v1 / 2, dz);
+      box(g, w, 0.04, 0.03, alu, cx, door.v1 - 0.02, dz);
+      box(g, w, 0.04, 0.03, alu, cx, 0.02, dz);
+    }
+    box(g, 0.02, 0.3, 0.03, darkAlu, door.u0 + w - 0.06, 1.05, -0.02);
+
+    // Pilar azul-marinho (igual ao da parede dos valores) e uma porta à esquerda dele
+    box(g, 0.7, ROOM_H, 0.3, std(NAVY, 0.9), -0.65, ROOM_H / 2, 0.15);
+    closedDoor(g, -1.65, trim);
+
+    // Bandeira "ZELA REI DELAS" entre o canto e essa porta
+    {
+      const flag = zelaFlag();
+      flag.position.set(-3.8, 2.35, 0);
+      g.add(flag);
+    }
   }
 
-  // Luminária comprida em cima da mesa
+  // ---------------------------------------------------------------- direita: valores, pilar azul e armário
+  {
+    const g = buildWall(root, "right", [], wallMat, trim);
+
+    // Adesivo "Nossos Valores"
+    const values = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 1.35),
+      new THREE.MeshStandardMaterial({ map: valuesTex(), transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }),
+    );
+    values.position.set(-2.9, 1.75, 0.004);
+    g.add(values);
+
+    // Pilar azul-marinho
+    box(g, 0.7, ROOM_H, 0.3, std(NAVY, 0.9), -1.05, ROOM_H / 2, 0.15);
+
+    // Armário de vestiário preto do pilar azul até o canto da parede do Zela
+    {
+      const from = -0.7;
+      const l = lockers(ROOM_Z - from);
+      l.position.x = from;
+      g.add(l);
+    }
+  }
+
+  // ---------------------------------------------------------------- frente: porta, janela, porta-tacos, quadro do Zela, hidrante e bateria
+  {
+    const win: Hole = { u0: -2.5, u1: -0.8, v0: 1.0, v1: 2.25 };
+    const g = buildWall(root, "front", [win], wallMat, trim);
+
+    // Janela entre a porta e o porta-tacos: caixilho branco, vidro, vista do vizinho e a caixa da persiana
+    {
+      const view = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), new THREE.MeshBasicMaterial({ map: windowViewTex() }));
+      view.position.set((win.u0 + win.u1) / 2, 1.8, -0.8);
+      g.add(view);
+      const cx = (win.u0 + win.u1) / 2;
+      const w = win.u1 - win.u0;
+      const h = win.v1 - win.v0;
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass);
+      pane.position.set(cx, (win.v0 + win.v1) / 2, -0.08);
+      g.add(pane);
+      const t = 0.045;
+      box(g, w, t, 0.06, trim, cx, win.v0 + t / 2, -0.06);
+      box(g, w, t, 0.06, trim, cx, win.v1 - t / 2, -0.06);
+      box(g, t, h, 0.06, trim, win.u0 + t / 2, (win.v0 + win.v1) / 2, -0.06);
+      box(g, t, h, 0.06, trim, win.u1 - t / 2, (win.v0 + win.v1) / 2, -0.06);
+      box(g, t, h, 0.06, trim, cx, (win.v0 + win.v1) / 2, -0.06);
+      box(g, w, t * 0.8, 0.06, trim, cx, win.v0 + h * 0.32, -0.06);
+      box(g, w + 0.1, 0.03, 0.2, trim, cx, win.v0 - 0.015, 0.02);
+      box(g, w + 0.2, 0.13, 0.11, std("#2b2d30", 0.6), cx, win.v1 + 0.08, 0.055);
+    }
+
+
+
+    const wash = new THREE.PointLight("#fff1dc", 3, 5, 1.5);
+    wash.position.set(1.2, ROOM_H - 0.5, 0.8);
+    g.add(wash);
+
+    // Bateria vermelha no chão, na frente do hidrante
+    {
+      const kit = drumKit();
+      kit.position.set(4.25, 0, 0.95);
+      g.add(kit);
+    }
+
+    // Hidrante: nicho branco com a caixa vermelha, e o extintor ao lado (ponta direita da parede)
+    box(g, 0.62, 0.86, 0.1, std("#f1f0ec", 0.6), 4.45, 1.3, 0.05);
+    box(g, 0.5, 0.72, 0.06, std("#c8161d", 0.45), 4.45, 1.3, 0.12);
+    const seal = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), std("#2a2a2a", 0.4));
+    seal.position.set(4.45, 1.36, 0.151);
+    g.add(seal);
+    const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.46, 16), std("#c8161d", 0.35, 0.2));
+    ext.position.set(3.95, 0.55, 0.1);
+    g.add(ext);
+    box(g, 0.025, 0.08, 0.025, std("#222", 0.5), 3.95, 0.82, 0.1);
+
+
+    // Porta-tacos de parede, à esquerda do quadro do Zela, com os tacos em pé
+    {
+      const rack = new THREE.Group();
+      rack.position.set(0.45, 0, 0);
+      g.add(rack);
+      const frame = std("#161616", 0.5);
+      box(rack, 0.36, 0.05, 0.1, frame, 0, 0.92, 0.05);
+      box(rack, 0.36, 0.05, 0.08, frame, 0, 1.55, 0.04);
+      for (const s of [-1, 1]) box(rack, 0.04, 0.68, 0.08, frame, s * 0.16, 1.24, 0.04);
+      for (let i = 0; i < 6; i++) {
+        const x = -0.125 + i * 0.05;
+        const butt = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.55, 10), std(i % 2 ? "#2a1810" : "#3b2416", 0.4));
+        butt.position.set(x, 1.22, 0.06);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.012, 0.92, 10), std("#d9b98a", 0.45));
+        shaft.position.set(x, 1.955, 0.06);
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.02, 8), std("#f2f2f2", 0.5));
+        tip.position.set(x, 2.425, 0.06);
+        rack.add(butt, shaft, tip);
+      }
+    }
+
+    // Sofá embaixo do porta-tacos e do quadro do Zela
+    {
+      const so = sofa(2.1);
+      so.position.set(0.95, 0, 0.02);
+      g.add(so);
+    }
+
+    // Quadro com a foto do Zela: funcionário do mês
+    {
+      const W = 0.75;
+      const H = 1.33;
+      const u = 1.4;
+      const y = 1.85;
+      box(g, W + 0.12, H + 0.12, 0.05, std("#c9a54a", 0.35, 0.7), u, y, 0.025);
+      const photoMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.6 });
+      new THREE.TextureLoader().load("/fotos/zela.jpeg", (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        photoMat.map = t;
+        photoMat.needsUpdate = true;
+      });
+      const photo = new THREE.Mesh(new THREE.PlaneGeometry(W, H), photoMat);
+      photo.position.set(u, y, 0.052);
+      g.add(photo);
+      const plate = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.9, 0.2),
+        new THREE.MeshStandardMaterial({
+          map: canvasTex(512, 112, (c) => {
+            c.fillStyle = "#2b2b2b";
+            c.fillRect(0, 0, 512, 112);
+            c.fillStyle = "#e5c15a";
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+            c.font = "bold 42px 'Trebuchet MS', sans-serif";
+            c.fillText("FUNCIONÁRIO DO MÊS", 256, 40);
+            c.font = "italic 30px 'Trebuchet MS', sans-serif";
+            c.fillText("Zelazowki • O mais safado!", 256, 84);
+          }),
+          metalness: 0.4,
+          roughness: 0.4,
+        }),
+      );
+      plate.position.set(u, y - H / 2 - 0.2, 0.01);
+      g.add(plate);
+    }
+
+    // Porta fechada (igual às outras) no canto, ao lado do armário
+    closedDoor(g, -4.325, trim);
+  }
+
+  // ---------------------------------------------------------------- esquerda: logo, porta, pilar de madeira e a bancada alta
+  {
+    const g = buildWall(root, "left", [], wallMat, trim);
+
+    // Logo da Plasoft num quadro
+    {
+      box(g, 1.9, 0.9, 0.04, std("#2b3a52", 0.5), -3.0, 1.8, 0.02);
+      const logoMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true });
+      const logo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), logoMat);
+      logo.position.set(-3.0, 1.8, 0.045);
+      g.add(logo);
+      new THREE.TextureLoader().load("/brand/plasoft-logo-white.png", (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        logoMat.map = t;
+        logoMat.needsUpdate = true;
+        const img = t.image as HTMLImageElement;
+        const aspect = img.width / img.height || 4;
+        logo.scale.set(Math.min(1.7, 0.7 * aspect), Math.min(0.7, 1.7 / aspect), 1);
+      });
+    }
+
+    // Porta fechada entre a bancada e o canto da porta de vidro
+    closedDoor(g, 2.9, trim);
+
+    // Conjunto da bancada (pilar, tampos, pendentes e banquetas), puxado para perto da bateria
+    const bar = new THREE.Group();
+    bar.position.x = -1.8;
+    g.add(bar);
+    // Pilar revestido de ripas de madeira, no meio da bancada e um pouco à frente dela
+    const PILLAR_U = 1.15;
+    const PILLAR_W = 0.5;
+    const PILLAR_D = 0.72;
+    {
+      const tex = slatTex();
+      const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
+      box(bar, PILLAR_W, ROOM_H, PILLAR_D, m, PILLAR_U, ROOM_H / 2, PILLAR_D / 2);
+    }
+
+    // Bancada alta branca, com as pontas descendo até o chão
+    {
+      const white = std("#f4f4f2", 0.35);
+      const u0 = -0.6;
+      const u1 = 2.9;
+      // Dois tampos, um de cada lado do pilar, encostados nele
+      for (const [a, b] of [
+        [u0, PILLAR_U - PILLAR_W / 2],
+        [PILLAR_U + PILLAR_W / 2, u1],
+      ]) {
+        const top = box(bar, b - a, 0.06, 0.58, white, (a + b) / 2, 1.05, 0.31);
+        top.castShadow = true;
+      }
+      for (const u of [u0 + 0.03, u1 - 0.03]) box(bar, 0.06, 1.05, 0.58, white, u, 0.525, 0.31);
+      // Pendentes tubulares pretos
+      for (const u of [0.2, 2.1, 2.65]) {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, ROOM_H - 2.45, 4), std("#111"));
+        cord.position.set(u, (ROOM_H + 2.45) / 2, 0.55);
+        bar.add(cord);
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.5, 16), std("#111", 0.4, 0.4));
+        tube.position.set(u, 2.2, 0.55);
+        bar.add(tube);
+        const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.022, 16), glow);
+        bulb.rotation.x = Math.PI / 2;
+        bulb.position.set(u, 1.949, 0.55);
+        bar.add(bulb);
+      }
+      for (const u of [-0.25, 2.45]) {
+        const s = barStool();
+        s.position.set(u, 0, 0.85);
+        bar.add(s);
+      }
+    }
+
+  }
+
+  // ---------------------------------------------------------------- pufes no canto do pátio
+  {
+    const black = beanBag("#151515", 0.3);
+    black.position.set(ROOM_X - 1.9, FLOOR_Y, -ROOM_Z + 0.55);
+    black.rotation.y = 0.4;
+    root.add(black);
+    const yellow = beanBag("#f0b11d", 0.65);
+    yellow.position.set(ROOM_X - 0.55, FLOOR_Y, -ROOM_Z + 1.25);
+    yellow.rotation.y = -0.3;
+    yellow.scale.setScalar(1.1);
+    root.add(yellow);
+  }
+
+  // ---------------------------------------------------------------- pendente preto em cima da mesa
   const fixture = new THREE.Group();
   root.add(fixture);
   {
-    const shadeMat = new THREE.MeshStandardMaterial({ color: "#16522f", roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide });
-    const glow = new THREE.MeshBasicMaterial({ color: "#fff6dd" });
-    const lampY = 1.05;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.14, 0.38), shadeMat);
-    box.position.y = lampY;
-    fixture.add(box);
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.34), glow);
-    under.rotation.x = Math.PI / 2;
-    under.position.y = lampY - 0.071;
-    fixture.add(under);
-    for (const x of [-0.7, 0.7]) {
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, ROOM_H + FLOOR_Y - lampY, 6), new THREE.MeshStandardMaterial({ color: "#c9a54a", metalness: 0.9, roughness: 0.3 }));
-      chain.position.set(x, (lampY + FLOOR_Y + ROOM_H) / 2, 0);
-      fixture.add(chain);
+    const lampY = 1.0;
+    const pts: THREE.Vector2[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const a = (i / 20) * (Math.PI / 2);
+      pts.push(new THREE.Vector2(0.025 + Math.sin(a) * 0.3, Math.cos(a) * 0.24));
     }
-    const brand = canvasTex(512, 64, (g) => {
-      g.fillStyle = "#16522f";
-      g.fillRect(0, 0, 512, 64);
-      g.fillStyle = "#f1e6c8";
-      g.font = "bold 40px 'Trebuchet MS', sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("PLASOFT • SINUCA", 256, 34);
-    });
-    for (const s of [-1, 1]) {
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.1), new THREE.MeshStandardMaterial({ map: brand, roughness: 0.6 }));
-      label.position.set(0, lampY, s * 0.191);
-      if (s < 0) label.rotation.y = Math.PI;
-      fixture.add(label);
-    }
-  }
-
-  // Letreiro neon na parede do fundo
-  const neonTex = neonSign("Boteco Plasoft", "SINUCA • BOLA 8 • QUEM GANHA FICA");
-  const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1), new THREE.MeshBasicMaterial({ map: neonTex }));
-  neon.position.set(0, FLOOR_Y + 2.35, -ROOM_Z + 0.03);
-  root.add(neon);
-  const neonLight = new THREE.PointLight("#ff4f8b", 3, 5, 1.5);
-  neonLight.position.set(0, FLOOR_Y + 2.3, -ROOM_Z + 0.6);
-  root.add(neonLight);
-
-  // Logo da Plasoft num quadro na parede lateral
-  {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 1.9), new THREE.MeshStandardMaterial({ color: "#2b3a52", roughness: 0.5 }));
-    frame.position.set(-ROOM_X + 0.03, FLOOR_Y + 1.9, -1.6);
-    root.add(frame);
-    const logoMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true });
-    new THREE.TextureLoader().load("/brand/plasoft-logo-white.png", (t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      logoMat.map = t;
-      logoMat.needsUpdate = true;
-      const img = t.image as HTMLImageElement;
-      const aspect = img.width / img.height || 4;
-      logo.scale.set(Math.min(1.7, 0.7 * aspect), Math.min(0.7, 1.7 / aspect), 1);
-    });
-    const logo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), logoMat);
-    logo.position.set(-ROOM_X + 0.06, FLOOR_Y + 1.9, -1.6);
-    logo.rotation.y = Math.PI / 2;
-    root.add(logo);
-  }
-
-  // Lousa com as regras da casa
-  {
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.05), new THREE.MeshStandardMaterial({ map: chalkboard(), roughness: 0.9 }));
-    board.position.set(-ROOM_X + 0.03, FLOOR_Y + 1.75, 1.6);
-    board.rotation.y = Math.PI / 2;
-    root.add(board);
-  }
-
-  // Quadro com a foto do Zela: funcionário do mês
-  {
-    const W = 0.75;
-    const H = 1.33;
-    const wallX = ROOM_X - 0.03;
-    const z = 1.3;
-    const y = FLOOR_Y + 1.85;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, H + 0.12, W + 0.12), new THREE.MeshStandardMaterial({ color: "#c9a54a", metalness: 0.7, roughness: 0.35 }));
-    frame.position.set(wallX, y, z);
-    root.add(frame);
-    const photoMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.6 });
-    new THREE.TextureLoader().load("/fotos/zela.jpeg", (t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      photoMat.map = t;
-      photoMat.needsUpdate = true;
-    });
-    const photo = new THREE.Mesh(new THREE.PlaneGeometry(W, H), photoMat);
-    photo.position.set(wallX - 0.03, y, z);
-    photo.rotation.y = -Math.PI / 2;
-    root.add(photo);
-    // Plaquinha embaixo
-    const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.2),
-      new THREE.MeshStandardMaterial({
-        map: canvasTex(512, 112, (g) => {
-          g.fillStyle = "#2b2b2b";
-          g.fillRect(0, 0, 512, 112);
-          g.fillStyle = "#e5c15a";
-          g.textAlign = "center";
-          g.textBaseline = "middle";
-          g.font = "bold 42px 'Trebuchet MS', sans-serif";
-          g.fillText("FUNCIONÁRIO DO MÊS", 256, 40);
-          g.font = "italic 30px 'Trebuchet MS', sans-serif";
-          g.fillText("Zelazowki • O mais safado!", 256, 84);
-        }),
-        metalness: 0.4,
-        roughness: 0.4,
-      }),
-    );
-    plate.position.set(wallX - 0.03, y - H / 2 - 0.2, z);
-    plate.rotation.y = -Math.PI / 2;
-    root.add(plate);
-    // Luzinha de destaque em cima do quadro
-    const spot = new THREE.PointLight("#fff1d0", 2.5, 2.5, 1.5);
-    spot.position.set(wallX - 0.5, y + 0.9, z);
-    root.add(spot);
-  }
-
-  // Porta-tacos na parede da direita
-  {
-    const rack = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ color: "#5a2f17", roughness: 0.5 });
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 1.3), wood);
-    top.position.y = 1.6;
-    const bottom = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 1.3), wood);
-    bottom.position.y = 0.2;
-    rack.add(top, bottom);
-    const colors = ["#d62828", "#2f7be6", "#2a9d3f", "#7b2cbf", "#a4133c", "#d49a00", "#5b6b3a"];
-    colors.forEach((c, i) => {
-      const cue = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.015, 1.45, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }));
-      cue.position.set(0, 0.95, -0.55 + i * 0.18);
-      rack.add(cue);
-    });
-    rack.position.set(ROOM_X - 0.08, FLOOR_Y, -1.8);
-    root.add(rack);
-  }
-
-  // Balcão com garrafas e banquinhos (parede da frente)
-  {
-    const counterMat = new THREE.MeshStandardMaterial({ color: "#4a2a17", roughness: 0.45 });
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(5, 1.1, 0.7), counterMat);
-    counter.position.set(0.5, FLOOR_Y + 0.55, ROOM_Z - 1.1);
-    counter.castShadow = true;
-    counter.receiveShadow = true;
-    root.add(counter);
-    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.05, 0.8), new THREE.MeshStandardMaterial({ color: "#2a2a2a", roughness: 0.2, metalness: 0.2 }));
-    topSlab.position.set(0.5, FLOOR_Y + 1.125, ROOM_Z - 1.1);
-    root.add(topSlab);
-    // Prateleira
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.04, 0.3), counterMat);
-    shelf.position.set(0.5, FLOOR_Y + 1.7, ROOM_Z - 0.18);
-    root.add(shelf);
-    const bottleColors = ["#2e7d32", "#8d6e63", "#c62828", "#f9a825", "#1565c0", "#6a1b9a", "#e0e0e0"];
-    for (let i = 0; i < 18; i++) {
-      const c = bottleColors[i % bottleColors.length];
-      const b = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.22, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.15, transparent: true, opacity: 0.85 }));
-      body.position.y = 0.11;
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.03, 0.1, 8), body.material);
-      neck.position.y = 0.27;
-      b.add(body, neck);
-      b.position.set(-1.6 + i * 0.24, FLOOR_Y + 1.72, ROOM_Z - 0.18);
-      root.add(b);
-    }
-    // Copos de café em cima do balcão (quem perde paga)
-    for (let i = 0; i < 4; i++) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.09, 12), new THREE.MeshStandardMaterial({ color: "#f4f1e8", roughness: 0.4 }));
-      cup.position.set(-1.2 + i * 0.5, FLOOR_Y + 1.195, ROOM_Z - 1.2);
-      root.add(cup);
-    }
-  }
-
-  // Mesinhas redondas nos cantos
-  for (const [x, z] of [
-    [-4.8, -3.6],
-    [4.8, -3.4],
-    [-4.8, 3.3],
-  ]) {
-    const t = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 24), new THREE.MeshStandardMaterial({ color: "#7a1f1f", roughness: 0.5 }));
-    top.position.y = 0.75;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), new THREE.MeshStandardMaterial({ color: "#333", metalness: 0.7 }));
-    leg.position.y = 0.375;
-    t.add(top, leg);
-    t.position.set(x, FLOOR_Y, z);
-    t.traverse((o) => (o.castShadow = true));
-    root.add(t);
+    // A LatheGeometry vira as faces para dentro: a casca preta usa o verso, o interior a frente
+    const shellMat = std("#141414", 0.55, 0.3);
+    shellMat.side = THREE.BackSide;
+    const shell = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), shellMat);
+    shell.position.y = lampY;
+    fixture.add(shell);
+    const inner = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), new THREE.MeshBasicMaterial({ color: "#e9a35c" }));
+    inner.scale.setScalar(0.99);
+    inner.position.y = lampY;
+    fixture.add(inner);
+    const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshBasicMaterial({ color: "#fff3da" }));
+    diffuser.rotation.x = Math.PI / 2;
+    diffuser.position.y = lampY + 0.03;
+    fixture.add(diffuser);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16), std("#141414", 0.5, 0.3));
+    cap.position.y = lampY + 0.26;
+    fixture.add(cap);
+    const cordLen = CEIL - (lampY + 0.29);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, cordLen, 6), std("#111"));
+    cord.position.y = lampY + 0.29 + cordLen / 2;
+    fixture.add(cord);
+    const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 16), std("#141414", 0.5));
+    rose.position.y = CEIL - 0.015;
+    fixture.add(rose);
   }
 
   return {
     root,
     lamp,
     fixture,
-    animate(t) {
-      // Neon piscando de leve
-      const flick = Math.sin(t * 17) > 0.96 ? 0.4 : 1;
-      neonLight.intensity = 3 * flick;
-      (neon.material as THREE.MeshBasicMaterial).color.setScalar(0.85 + 0.15 * flick);
-    },
+    animate() {},
   };
 }
