@@ -5,7 +5,7 @@
  *   (salvo no localStorage de cada navegador).
  */
 
-export type Action = "shoot" | "camera" | "fine" | "spinLeft" | "spinRight" | "resetSpin" | "replace";
+export type Action = "shoot" | "camera" | "fine" | "spinLeft" | "spinRight" | "resetSpin" | "replace" | "walk";
 
 export const ACTIONS: { id: Action; label: string }[] = [
   { id: "shoot", label: "Tacar (segurar e soltar)" },
@@ -15,6 +15,7 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "spinRight", label: "Efeito à direita" },
   { id: "resetSpin", label: "Tirar o efeito" },
   { id: "replace", label: "Pegar a branca de novo (bola na mão)" },
+  { id: "walk", label: "Andar pelo bar (esperando a vez)" },
 ];
 
 export const DEFAULT_BINDINGS: Record<Action, string> = {
@@ -25,6 +26,7 @@ export const DEFAULT_BINDINGS: Record<Action, string> = {
   spinRight: "KeyE",
   resetSpin: "KeyR",
   replace: "KeyG",
+  walk: "KeyP",
 };
 
 /** Teclas que não podem ser usadas nas ações (mira, efeito e menu). */

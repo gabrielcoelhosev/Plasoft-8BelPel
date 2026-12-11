@@ -10,8 +10,8 @@
 import * as THREE from "three";
 import { FLOOR_Y } from "./table3d";
 
-const ROOM_X = 5.5;
-const ROOM_Z = 4.5;
+export const ROOM_X = 5.5;
+export const ROOM_Z = 4.5;
 const ROOM_H = 2.9;
 
 const WALL_COLOR = "#c9c6c0";

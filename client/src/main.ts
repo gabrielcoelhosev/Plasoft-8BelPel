@@ -57,6 +57,7 @@ import { buildBar } from "./bar3d";
 import { buildBall, buildCue, buildGuide, buildTable, FLOOR_Y, placeBall, poseCue, type BallView } from "./table3d";
 import { buildPerson, type PersonView } from "./people";
 import { buildCueModel } from "./cues";
+import { FreeCam } from "./freecam";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -75,6 +76,7 @@ camera.position.set(3, 1.6, 2.4);
 camera.lookAt(0, 0, 0);
 
 const bar = buildBar(scene);
+const freeCam = new FreeCam(canvas, bar.root);
 scene.add(buildTable());
 const ballViews: BallView[] = Array.from({ length: 16 }, (_, n) => {
   const b = buildBall(n);
@@ -475,7 +477,7 @@ function startRebind(a: Action) {
 function renderControlsHint() {
   const k = (a: Action) => `<kbd>${escapeHtml(keyLabel(getBinding(a)))}</kbd>`;
   $("controls-main").innerHTML = `<kbd>A</kbd><kbd>D</kbd> / arrastar: mirar · ${k("fine")} fino · <kbd>W</kbd><kbd>S</kbd> ${k("spinLeft")}${k("spinRight")} efeito`;
-  $("controls-actions").innerHTML = `segure ${k("shoot")} e solte: tacar · ${k("camera")} câmera · roda: zoom · <kbd>Esc</kbd> pausa`;
+  $("controls-actions").innerHTML = `segure ${k("shoot")} e solte: tacar · ${k("camera")} câmera · ${k("walk")} andar pelo bar · roda: zoom · <kbd>Esc</kbd> pausa`;
 }
 renderControlsHint();
 
@@ -737,6 +739,15 @@ function confirmPlacement() {
 
 canvas.addEventListener("pointerdown", (e) => {
   if (!room || paused || e.button !== 0) return;
+  if (freeCam.active) {
+    freeCam.requestLock();
+    if (!freeCam.locked) {
+      dragging = true;
+      dragX = e.clientX;
+      dragY = e.clientY;
+    }
+    return;
+  }
   if (isMyTurn() && !shotSent) {
     if (placing) {
       const p = pointerOnTable(e);
@@ -756,6 +767,15 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (freeCam.active) {
+    if (freeCam.locked) freeCam.look(e.movementX, e.movementY);
+    else if (dragging) {
+      freeCam.look(e.clientX - dragX, e.clientY - dragY);
+      dragX = e.clientX;
+      dragY = e.clientY;
+    }
+    return;
+  }
   const mine = isMyTurn() && !shotSent;
   if (mine && placing) {
     const p = pointerOnTable(e);
@@ -1087,6 +1107,19 @@ function updateCamera(s: Snapshot | null, time: number, dt: number) {
     camera.lookAt(debugCam[3], debugCam[4], debugCam[5]);
     return;
   }
+  if (freeCam.active) {
+    const ax = aimAxes();
+    const strafe = (isDown("KeyD") || isDown("ArrowRight") ? 1 : 0) - (isDown("KeyA") || isDown("ArrowLeft") ? 1 : 0);
+    const run = isDown("ShiftLeft") || isDown("ShiftRight");
+    const block = paused || settingsOpen();
+    freeCam.update(dt, block ? 0 : ax.spin, block ? 0 : strafe, run, camera);
+    camPos.copy(camera.position);
+    const fwd = new THREE.Vector3();
+    camera.getWorldDirection(fwd);
+    camLook.copy(camera.position).add(fwd);
+    setListener(camera.position.x, camera.position.z, Math.atan2(fwd.x, fwd.z), true);
+    return;
+  }
   const m = s?.match;
   const mode = effectiveCam();
   if (!s || !m || s.phase === "lobby") {
@@ -1168,7 +1201,21 @@ function frame() {
   const mine = isMyTurn(s) && !shotSent && !paused && !settingsOpen();
 
   // ---------------------------------------------------------- controles
-  if (consumeAction("camera") && room && !settingsOpen()) {
+  const canWalk = !!room && s?.phase === "playing" && !isMyTurn(s) && !paused && !settingsOpen();
+  if (consumeAction("walk") && !settingsOpen()) {
+    if (freeCam.active) {
+      freeCam.exit();
+      banner("De volta à mesa", 1200);
+    } else if (canWalk) {
+      freeCam.enter(camera);
+      banner("Andando pelo bar: WASD anda, mouse olha (clique), Shift corre, P volta", 3500);
+    }
+  }
+  if (freeCam.active && (isMyTurn(s) || s?.phase !== "playing")) {
+    freeCam.exit();
+    if (isMyTurn(s)) banner("Sua vez!", 1500);
+  }
+  if (consumeAction("camera") && room && !settingsOpen() && !freeCam.active) {
     camMode = camMode === "3d" ? "top" : "3d";
     store.set("sinuca-cam", camMode);
   }

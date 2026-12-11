@@ -29,7 +29,7 @@ export const PHYSICS_SUBSTEPS = 12;
 /** Frequência de envio de snapshots para os clientes (Hz). */
 export const SNAPSHOT_RATE = 30;
 
-/** Tempo para dar a tacada (s). Estourou: falta, bola na mão para o outro. */
+/** Tempo para dar a tacada (s). Estourou: falta, vez do outro com a branca na marca. */
 export const SHOT_CLOCK = 60;
 /** Tempo na tela de resultados antes de voltar ao lobby (s). */
 export const RESULTS_SECONDS = 12;

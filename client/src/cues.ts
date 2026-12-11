@@ -459,6 +459,71 @@ function wreckCue() {
   return b.done();
 }
 
+// ------------------------------------------------------------------ Mateus: bafômetro
+
+function breathalyzerCue() {
+  const b = new Builder();
+  const yellow = std("#f2c230", { roughness: 0.35 });
+  const black = std("#1a1a1a", { roughness: 0.8 });
+  tip(b);
+  // Bocal descartável: canudinho de plástico transparente
+  b.seg(0.13, 0.0064, 0.0068, std("#e8f4ff", { transparent: true, opacity: 0.6, roughness: 0.1 }));
+  b.seg(0.015, 0.0068, 0.011, black);
+  // Cabeça do aparelho (com o visor)
+  const headX = b.x;
+  b.seg(0.22, 0.011, 0.0135, yellow, 20);
+  b.seg(0.006, 0.0135, 0.0136, black);
+  // Corpo com o nome escrito
+  b.seg(0.5, 0.0136, 0.0142, std("#ffffff", { map: lengthTex("BAFÔMETRO", "#f2c230", "#1a1a1a"), roughness: 0.35 }), 20);
+  b.seg(0.006, 0.0142, 0.0143, black);
+  // Pegada de borracha com frisos
+  const grip = canvasTex(
+    64,
+    64,
+    (g) => {
+      g.fillStyle = "#1a1a1a";
+      g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "#2e2e2e";
+      for (let y = 0; y < 64; y += 8) g.fillRect(0, y, 64, 4);
+    },
+    1,
+    10,
+  );
+  b.seg(0.36, 0.0143, 0.0148, std("#ffffff", { map: grip, roughness: 0.95 }), 20);
+  b.seg(CUE_LENGTH + b.x, 0.0148, 0.015, yellow, 20);
+
+  // Visor com a leitura (sempre "zerado", claro)
+  const screenTex = canvasTex(256, 64, (g) => {
+    g.fillStyle = "#0d1a10";
+    g.fillRect(0, 0, 256, 64);
+    g.fillStyle = "#58ff7a";
+    g.font = "bold 44px 'Courier New', monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("0,00 g/L", 128, 34);
+  });
+  screenTex.repeat.set(1, 1);
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.004, 0.017), black);
+  b.add(bezel, headX - 0.11, 0.0128);
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.09, 0.013),
+    new THREE.MeshStandardMaterial({ map: screenTex, emissive: "#ffffff", emissiveMap: screenTex, emissiveIntensity: 0.7, roughness: 0.3 }),
+  );
+  screen.rotation.x = -Math.PI / 2;
+  b.add(screen, headX - 0.11, 0.0151);
+  // LED e botões
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 10, 8), std("#ff2a2a", { emissive: "#ff0000", emissiveIntensity: 1.5 }));
+  b.add(led, headX - 0.035, 0.0125);
+  for (const [dx, c] of [
+    [-0.185, "#2a9d3f"],
+    [-0.205, "#d62828"],
+  ] as const) {
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 12), std(c, { roughness: 0.5 }));
+    b.add(btn, headX + dx, 0.0135);
+  }
+  return b.done();
+}
+
 // ------------------------------------------------------------------ escolha
 
 const BUILDERS: Record<string, () => THREE.Group> = {
@@ -469,6 +534,7 @@ const BUILDERS: Record<string, () => THREE.Group> = {
   frantchelle: branchCue,
   "luiz-felipe": cigaretteCue,
   felipao: wreckCue,
+  mateus: breathalyzerCue,
 };
 
 /** Taco do personagem (um objeto novo a cada chamada). */

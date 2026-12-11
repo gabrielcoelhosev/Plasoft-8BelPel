@@ -301,6 +301,12 @@ export class PoolRoom extends Room {
     Object.assign(this.table.balls[0], { x: HEAD_SPOT.x, z: HEAD_SPOT.z, on: true });
   }
 
+  /** Sinuca BR: em falta a branca volta para a marca de saída (ou o mais perto livre). */
+  private respotCue() {
+    const p = clampCuePlacement(this.table, HEAD_SPOT.x, HEAD_SPOT.z, false);
+    Object.assign(this.table.balls[0], { x: p.x, z: p.z, on: true, vx: 0, vz: 0 });
+  }
+
   private member(id: string): Member {
     const p = this.players.get(id)!;
     return { id, name: p.name, character: p.character, bot: false };
@@ -345,8 +351,8 @@ export class PoolRoom extends Room {
       seats,
       turn: 0,
       state: "intro",
-      ballInHand: true,
-      kitchen: true,
+      ballInHand: false,
+      kitchen: false,
       breakShot: true,
       clock: SHOT_CLOCK,
       aim: { angle: 0, power: 0, spinX: 0, spinY: 0 },
@@ -431,16 +437,13 @@ export class PoolRoom extends Room {
       other.group = out.assignGroup === "lisas" ? "listradas" : "lisas";
       this.emit({ type: "group", text: `${sideName(shooter)} fica com as ${GROUP_LABEL[shooter.group]}; ${sideName(other)} com as ${GROUP_LABEL[other.group]}.`, playerId: shooter.id });
     }
-    if (!this.table.balls[0].on) {
-      const p = clampCuePlacement(this.table, HEAD_SPOT.x, HEAD_SPOT.z, false);
-      Object.assign(this.table.balls[0], { x: p.x, z: p.z, on: true, vx: 0, vz: 0 });
-    }
+    if (out.respotCue || !this.table.balls[0].on) this.respotCue();
 
     m.breakShot = false;
     m.kitchen = false;
-    m.ballInHand = out.ballInHand;
+    m.ballInHand = false;
     if (out.foul) {
-      this.emit({ type: "foul", text: `Falta de ${shooter.name}: ${out.foul}. Bola na mão para ${sideName(other)}.`, playerId: shooter.id });
+      this.emit({ type: "foul", text: `Falta de ${shooter.name}: ${out.foul}. A branca volta para a marca.`, playerId: shooter.id });
     }
     if (!out.keepTurn) {
       m.turn = (1 - m.turn) as 0 | 1;
@@ -565,9 +568,8 @@ export class PoolRoom extends Room {
             const shooter = m.seats[m.turn];
             m.turn = (1 - m.turn) as 0 | 1;
             rotate(m.seats[m.turn]);
-            m.ballInHand = true;
-            m.kitchen = m.breakShot;
-            this.emit({ type: "foul", text: `Tempo esgotado para ${shooter.name}! Bola na mão para ${m.seats[m.turn].name}.`, playerId: shooter.id });
+            if (!m.breakShot) this.respotCue();
+            this.emit({ type: "foul", text: `Tempo esgotado para ${shooter.name}! Vez de ${m.seats[m.turn].name}, branca na marca.`, playerId: shooter.id });
             this.beginTurn();
           }
         }

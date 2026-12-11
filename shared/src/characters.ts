@@ -254,6 +254,31 @@ export const CHARACTERS: CharacterDef[] = [
       sunglasses: "#1e6fd9",
     },
   },
+  {
+    id: "mateus",
+    tagline: "Assopra aqui antes de tacar",
+    name: "Mateus",
+    color: "#1d8fb3",
+    accent: "#f2c230",
+    look: {
+      skin: "#d9a582",
+      hair: "#141010",
+      hairStyle: "degrade",
+      // Barba cheia baixinha no queixo, bigode e cavanhaque
+      beard: "curta",
+      beardColor: "#0e0b09",
+      eyes: "aberto",
+      iris: "#3a2516",
+      brows: 1.6,
+      mouth: "neutro",
+      nose: 1.15,
+      head: { w: 1.06, h: 1.04, d: 1.02 },
+      cheeks: true,
+      build: 1.15,
+      // Camiseta preta lisa
+      outfit: { style: "camiseta", color: "#141414", pants: "#2b3445" },
+    },
+  },
 ];
 
 export function getCharacter(id: string): CharacterDef {

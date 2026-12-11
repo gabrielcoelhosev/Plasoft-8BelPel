@@ -2,8 +2,8 @@
  * Regras da bola 8 (versão de boteco, sem cantar caçapa):
  * - Mesa aberta até alguém caçapar depois da saída: o grupo da primeira bola caçapada é dele.
  * - Continua jogando quem caçapa bola do próprio grupo sem fazer falta.
- * - Falta: branca caçapada, não acertar nada, acertar primeiro bola do outro grupo (ou a 8 fora
- *   de hora), ou nenhuma bola encostar na tabela depois do toque. Falta = bola na mão pro outro.
+ * - Falta: branca caçapada, não acertar nada, ou acertar primeiro bola do outro grupo (ou a 8 fora
+ *   de hora). Falta = vez do outro, com a branca de volta na marca (sinuca BR: sem bola na mão).
  * - A 8: ganha quem caçapa a 8 depois de limpar o grupo, sem falta. Caçapou antes da hora,
  *   ou com falta, perde. Na saída, a 8 volta para a marca.
  */
@@ -25,8 +25,8 @@ export interface ShotOutcome {
   winReason?: string;
   /** O mesmo jogador continua. */
   keepTurn: boolean;
-  /** O próximo a jogar tem bola na mão (qualquer lugar da mesa). */
-  ballInHand: boolean;
+  /** Falta: a branca volta para a marca de saída. */
+  respotCue: boolean;
   /** A 8 caiu na saída e volta para a marca. */
   respot8: boolean;
   /** Grupo que o jogador da vez ganhou nesta tacada. */
@@ -70,10 +70,9 @@ export function evaluateShot(rs: RulesState, after: TableState, log: ShotLog): S
     } else if (groupOf(log.firstHit) !== g) {
       foul = g === "lisas" ? "acertou uma listrada primeiro" : "acertou uma lisa primeiro";
     }
-    if (!foul && pocketed.length === 0 && !log.railAfterContact) foul = "nenhuma bola encostou na tabela";
   }
 
-  const base: ShotOutcome = { foul, win: null, keepTurn: false, ballInHand: !!foul, respot8: false, assignGroup: null, pottedOwn: [] };
+  const base: ShotOutcome = { foul, win: null, keepTurn: false, respotCue: !!foul, respot8: false, assignGroup: null, pottedOwn: [] };
 
   if (eight) {
     if (rs.breakShot) {

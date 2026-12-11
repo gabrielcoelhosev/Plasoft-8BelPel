@@ -35,13 +35,12 @@ for (let g = 0; g < games; g++) {
   const groups: [Group | null, Group | null] = [null, null];
   let turn: 0 | 1 = 0;
   let breakShot = true;
-  let ballInHand = true;
-  let kitchen = true;
+
   let shots = 0;
   let result = "";
   while (shots < 200) {
     const t0 = performance.now();
-    const plan = planShot(s, { groups, turn, breakShot }, ballInHand, kitchen, diff);
+    const plan = planShot(s, { groups, turn, breakShot }, false, false, diff);
     thinkMs += performance.now() - t0;
     plans++;
     if (plan.place) Object.assign(s.balls[0], { x: plan.place.x, z: plan.place.z, on: true });
@@ -60,13 +59,11 @@ for (let g = 0; g < games; g++) {
       groups[turn] = out.assignGroup;
       groups[1 - turn] = out.assignGroup === "lisas" ? "listradas" : "lisas";
     }
-    if (!s.balls[0].on) {
+    if (out.respotCue || !s.balls[0].on) {
       const p = clampCuePlacement(s, HEAD_SPOT.x, 0, false);
       Object.assign(s.balls[0], { x: p.x, z: p.z, on: true });
     }
     breakShot = false;
-    kitchen = false;
-    ballInHand = out.ballInHand;
     if (!out.keepTurn) turn = (1 - turn) as 0 | 1;
   }
   totalShots += shots;
